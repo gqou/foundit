@@ -1,5 +1,7 @@
 package com.leprompt.foundit.ui.screens.detail
 
+import com.leprompt.foundit.data.model.CloseReason
+import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,6 +97,8 @@ fun ReportDetailScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var showFlagDialog by rememberSaveable { mutableStateOf(false) }
     var confirmClose by rememberSaveable { mutableStateOf(false) }
+    var showPickup by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.pickup) { if (state.pickup != null) showPickup = false }
 
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); viewModel.messageShown() }
@@ -148,7 +152,10 @@ fun ReportDetailScreen(
             ) {
                 Hero(report)
                 TitleBlock(report, state.isOwner)
-                ClaimAction(
+                val storedAt = (report as? FoundReport)?.storedAt
+                if (report is FoundReport && storedAt != null) {
+                    StoredItemAction(report, storedAt, state.canHandOver, onHandOver = { showPickup = true })
+                } else ClaimAction(
                     state, onClaim = { onClaim(report.id) }, onChat = onChat, onHandover = onHandover,
                     onReportToAdmin = { viewModel.flag(LIMIT_FLAG_REASON) },
                 )
@@ -156,10 +163,16 @@ fun ReportDetailScreen(
                     FoundThisAction(onFound = { onFound(report.id) })
                 }
 
+                state.pickup?.let { PickupSection(it) }
+
                 GroupedSection(header = "Detail") {
                     GroupedRow("Kategori", icon = report.category.icon, value = report.category.label)
                     RowDivider(60.dp)
                     GroupedRow("Lokasi", icon = Icons.Rounded.Place, value = report.building.label)
+                    if (storedAt != null) {
+                        RowDivider(60.dp)
+                        GroupedRow("Dititipkan di", icon = Icons.Rounded.LocalPolice, value = storedAt.label)
+                    }
                     RowDivider(60.dp)
                     GroupedRow(
                         if (report is FoundReport) "Ditemukan" else "Hilang sejak",
@@ -169,7 +182,11 @@ fun ReportDetailScreen(
                     RowDivider(60.dp)
                     GroupedRow(
                         "Dilaporkan oleh", icon = Icons.Rounded.Person,
-                        value = if (state.isOwner) "Kamu" else report.ownerName.substringBefore(" "),
+                        value = when {
+                            state.isOwner -> "Kamu"
+                            storedAt != null -> report.ownerName
+                            else -> report.ownerName.substringBefore(" ")
+                        },
                     )
                 }
 
@@ -177,7 +194,7 @@ fun ReportDetailScreen(
                     Text(report.description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
                 }
 
-                if (state.isOwner && report is FoundReport) {
+                if (state.isOwner && report is FoundReport && storedAt == null) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SectionHeader("Klaim masuk")
                         if (state.claims.isEmpty()) {
@@ -244,13 +261,37 @@ fun ReportDetailScreen(
         )
     }
 
+    if (showPickup) {
+        PickupSheet(isSaving = state.isHandingOver, onSubmit = viewModel::handOver, onDismiss = { showPickup = false })
+    }
+
     if (confirmClose) {
+        val canMoveToPost = (state.report as? FoundReport)?.storedAt == null && state.report is FoundReport
+        var reason by rememberSaveable { mutableStateOf(CloseReason.OTHER) }
         AlertDialog(
             onDismissRequest = { confirmClose = false },
             title = { Text("Tutup laporan?") },
-            text = { Text("Laporan tidak akan tampil lagi di feed aktif.") },
+            text = {
+                Column {
+                    Text("Laporan tidak akan tampil lagi di feed aktif.")
+                    if (canMoveToPost) {
+                        Spacer(Modifier.height(12.dp))
+                        CloseReason.entries.forEach { r ->
+                            Row(
+                                Modifier.fillMaxWidth().selectable(reason == r, role = Role.RadioButton) { reason = r }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = reason == r, onClick = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(r.label)
+                            }
+                        }
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = { confirmClose = false; viewModel.closeReport() }) { Text("Tutup", color = FoundIt.colors.danger) }
+                TextButton(onClick = { confirmClose = false; viewModel.closeReport(reason) }) { Text("Tutup", color = FoundIt.colors.danger) }
             },
             dismissButton = { TextButton(onClick = { confirmClose = false }) { Text("Batal") } },
         )
@@ -312,7 +353,7 @@ private fun ClaimAction(
     onReportToAdmin: () -> Unit,
 ) {
     val report = state.report as? FoundReport ?: return
-    if (state.isOwner || state.isAdmin) return
+    if (state.isOwner || state.isAdmin || state.viewer?.isOfficer == true) return
     val attempt = state.myAttempt
 
     Column(

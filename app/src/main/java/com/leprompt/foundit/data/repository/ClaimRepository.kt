@@ -1,5 +1,6 @@
 package com.leprompt.foundit.data.repository
 
+import com.leprompt.foundit.data.model.UserRole
 import androidx.room.withTransaction
 import com.leprompt.foundit.data.local.FoundItDatabase
 import com.leprompt.foundit.data.local.entity.ClaimEntity
@@ -56,12 +57,15 @@ class LocalClaimRepository(
         db.withTransaction {
             val report = reportDao.getById(reportId)?.toModel() as? FoundReport
                 ?: return@withTransaction ClaimResult.NotAllowed
+            val claimant = db.userDao().getById(claimantId)
             val existing = claimDao.findAttempt(reportId, claimantId)
             ClaimRules.precheck(
-                isFinder = report.userId == claimantId,
+                // Akun pos bukan milik satu orang, jadi tidak boleh mengklaim barang.
+                isFinder = report.userId == claimantId || claimant?.role == UserRole.PETUGAS,
                 foundStatus = report.status,
                 myStatus = existing?.status,
                 attemptsUsed = existing?.attemptCount ?: 0,
+                isStored = report.storedAt != null,
             )?.let { return@withTransaction it }
 
             val now = System.currentTimeMillis()
@@ -148,7 +152,8 @@ class LocalClaimRepository(
                 isFinder = row.finderId == finderId, status = row.status, ownerConfirmed = row.ownerConfirmed == true,
             )
             if (!allowed) return@withTransaction false
-            markRejected(claimId, ClaimRules.CANCELLED_REASON)
+            // Jawabannya sudah dinilai benar, jadi jatah pengajuan dikembalikan.
+            markRejected(claimId, ClaimRules.CANCELLED_REASON, refund = true)
             claimDao.deleteHandover(claimId)
             // Laporan yang sudah ditutup penemu tidak dibuka lagi.
             val report = reportDao.getById(row.reportId)?.toModel() as? FoundReport
@@ -159,10 +164,14 @@ class LocalClaimRepository(
         }
     }
 
-    private suspend fun markRejected(claimId: Long, reason: String) {
+    private suspend fun markRejected(claimId: Long, reason: String, refund: Boolean = false) {
         claimDao.getById(claimId)?.let {
             claimDao.update(
-                it.copy(status = ClaimStatus.DITOLAK, rejectReason = reason, updatedAt = System.currentTimeMillis())
+                it.copy(
+                    status = ClaimStatus.DITOLAK, rejectReason = reason,
+                    attemptCount = if (refund) ClaimRules.refundAttempt(it.attemptCount) else it.attemptCount,
+                    updatedAt = System.currentTimeMillis(),
+                )
             )
         }
     }
@@ -186,25 +195,20 @@ class LocalClaimRepository(
 
             if (complete) {
                 reportDao.updateStatus(row.reportId, FoundStatus.DIKEMBALIKAN.name, now)
-                linkLostReport(row.claimantId, row.reportId, row.reportCategory, now)
+                closeAnsweredReport(row.claimantId, row.reportId, now)
             }
             complete
         }
     }
 
     /**
-     * Laporan kehilangan milik pemilik ikut menjadi Dikembalikan. Laporan yang dijawab langsung
-     * oleh penemu didahulukan; jika tidak ada, dipakai yang kategorinya sama.
+     * Laporan kehilangan yang dijawab langsung oleh penemu ikut menjadi Dikembalikan. Laporan lain
+     * tidak ditebak; pemiliknya diingatkan lewat CloseReminderWorker.
      */
-    private suspend fun linkLostReport(ownerId: Long, foundId: Long, category: String, now: Long) {
-        val answeredId = (reportDao.getById(foundId)?.toModel() as? FoundReport)?.linkedReportId
-        val open = reportDao.getAll()
-            .map { it.toModel() }
-            .filterIsInstance<LostReport>()
-            .filter { it.userId == ownerId && it.status == LostStatus.DICARI }
-        val lost = open.firstOrNull { it.id == answeredId }
-            ?: open.firstOrNull { it.category.name == category }
-            ?: return
+    private suspend fun closeAnsweredReport(ownerId: Long, foundId: Long, now: Long) {
+        val answeredId = (reportDao.getById(foundId)?.toModel() as? FoundReport)?.linkedReportId ?: return
+        val lost = reportDao.getById(answeredId)?.toModel() as? LostReport ?: return
+        if (lost.userId != ownerId || lost.status != LostStatus.DICARI) return
         reportDao.updateStatus(lost.id, LostStatus.DIKEMBALIKAN.name, now)
         reportDao.setLinked(lost.id, foundId)
     }

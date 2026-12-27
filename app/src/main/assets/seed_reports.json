@@ -3,9 +3,22 @@
     { "name": "Rani Pratiwi", "email": "rani@students.uii.ac.id" },
     { "name": "Bima Saputra", "email": "bima@students.uii.ac.id" },
     { "name": "Dewi Lestari", "email": "dewi@students.uii.ac.id" },
-    { "name": "Admin Kampus", "email": "admin@uii.ac.id", "role": "ADMIN" }
+    { "name": "Admin Kampus", "email": "admin@uii.ac.id", "role": "ADMIN" },
+    { "name": "Pos Satpam Utama", "email": "pos.satpam@uii.ac.id", "role": "PETUGAS", "postLocation": "POS_SATPAM" }
   ],
   "reports": [
+    {
+      "ownerEmail": "pos.satpam@uii.ac.id",
+      "type": "FOUND",
+      "category": "KUNCI",
+      "building": "PARKIRAN",
+      "description": "Kunci motor dengan gantungan. Diserahkan ke pos oleh mahasiswa yang lewat.",
+      "hoursAgo": 26,
+      "status": "DITEMUKAN",
+      "questions": [
+        "Ada berapa anak kunci dan apa bentuk gantungannya?"
+      ]
+    },
     {
       "ownerEmail": "bima@students.uii.ac.id",
       "type": "FOUND",

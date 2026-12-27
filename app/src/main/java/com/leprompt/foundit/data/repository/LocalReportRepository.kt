@@ -1,5 +1,13 @@
 package com.leprompt.foundit.data.repository
 
+import com.leprompt.foundit.data.local.dao.UserDao
+import com.leprompt.foundit.data.local.entity.PickupEntity
+import com.leprompt.foundit.data.model.CloseReason
+import com.leprompt.foundit.data.model.Pickup
+import com.leprompt.foundit.data.model.PickupForm
+import com.leprompt.foundit.data.model.PickupResult
+import com.leprompt.foundit.data.model.User
+import com.leprompt.foundit.domain.PickupRules
 import com.leprompt.foundit.data.local.dao.ReportDao
 import com.leprompt.foundit.data.local.entity.ModerationFlagEntity
 import com.leprompt.foundit.data.local.entity.ReportEntity
@@ -23,6 +31,7 @@ import kotlinx.coroutines.withContext
 /** Implementasi #1: menyimpan dan membaca laporan dari Room. */
 class LocalReportRepository(
     private val dao: ReportDao,
+    private val userDao: UserDao,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ReportRepository {
 
@@ -43,6 +52,7 @@ class LocalReportRepository(
         require(draft.type == ReportType.LOST || draft.questions.any { it.isNotBlank() }) {
             "Laporan temuan wajib punya minimal satu pertanyaan"
         }
+        val author = userDao.getById(draft.userId)?.toModel()
         val now = System.currentTimeMillis()
         val entity = ReportEntity(
             userId = draft.userId,
@@ -58,6 +68,8 @@ class LocalReportRepository(
                 ReportType.FOUND -> FoundStatus.DITEMUKAN.name
             },
             linkedReportId = draft.linkedReportId,
+            // Tempat titip selalu diambil dari akun pos, bukan dari isian formulir.
+            storedAt = author?.postLocation?.name.takeIf { draft.type == ReportType.FOUND },
         )
         val cleanQuestions = draft.questions
             .map { it.trim() }
@@ -71,17 +83,41 @@ class LocalReportRepository(
         ReportMatcher.findMatches(target, all)
     }
 
-    override suspend fun closeReport(id: Long) = withContext(io) {
-        val report = dao.getById(id)?.toModel() ?: return@withContext
+    override suspend fun closeReport(id: Long, reason: CloseReason): Boolean = withContext(io) {
+        val report = dao.getById(id)?.toModel() ?: return@withContext false
+        if ((report as? FoundReport)?.status == FoundStatus.DALAM_KLAIM) return@withContext false
         val status = when (report) {
             is LostReport -> LostStatus.DITUTUP.name
             is FoundReport -> FoundStatus.DITUTUP.name
-            else -> return@withContext
+            else -> return@withContext false
         }
         val now = System.currentTimeMillis()
         dao.updateStatus(id, status, now)
-        dao.rejectPendingClaims(id, "Laporan ditutup oleh penemu.", now)
+        dao.rejectPendingClaims(id, reason.claimMessage, now)
+        true
     }
+
+    override suspend fun handOverStored(reportId: Long, officerId: Long, form: PickupForm): PickupResult =
+        withContext(io) {
+            val report = dao.getById(reportId)?.toModel() as? FoundReport
+                ?: return@withContext PickupResult.NotAllowed
+            val post = userDao.getById(officerId)?.toModel()?.postLocation
+            PickupRules.precheck(post, report.storedAt, report.status, form)?.let { return@withContext it }
+            dao.completePickup(
+                PickupEntity(
+                    reportId = reportId, officerId = officerId, officerName = form.officerName.trim(),
+                    receiverName = form.receiverName.trim(), receiverIdNumber = form.receiverIdNumber.trim(),
+                    pickedUpAt = System.currentTimeMillis(),
+                ),
+                FoundStatus.DIKEMBALIKAN.name,
+            )
+            PickupResult.Success
+        }
+
+    override fun observePickup(reportId: Long, viewer: User): Flow<Pickup?> =
+        dao.observePickup(reportId)
+            .map { row -> row?.takeIf { viewer.isAdmin || it.officerId == viewer.id }?.toModel() }
+            .flowOn(io)
 
     override suspend fun flagReport(reportId: Long, reporterId: Long, reason: String): Boolean =
         withContext(io) {

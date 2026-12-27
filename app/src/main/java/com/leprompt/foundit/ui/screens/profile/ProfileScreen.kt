@@ -1,5 +1,7 @@
 package com.leprompt.foundit.ui.screens.profile
 
+import com.leprompt.foundit.data.model.User
+import com.leprompt.foundit.data.model.UserRole
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,19 +83,19 @@ fun ProfileScreen(
                     Spacer(Modifier.height(12.dp))
                     Text(user.name, style = MaterialTheme.typography.headlineSmall)
                     Text(user.email, style = MaterialTheme.typography.bodyMedium, color = FoundIt.colors.secondaryLabel)
-                    if (user.isAdmin) {
+                    user.roleLabel?.let {
                         Spacer(Modifier.height(8.dp))
-                        Pill("Admin", FoundIt.colors.secondaryLabel)
+                        Pill(it, FoundIt.colors.secondaryLabel)
                     }
                 }
             }
 
             GroupedSection(
                 header = "Pengaturan",
-                footer = "Kabari saya saat ada barang yang cocok dengan laporanku, ada klaim masuk, atau serah terima belum selesai.",
+                footer = "Munculkan pop-up saat ada barang yang cocok, klaim masuk, atau pengingat. Kalau dimatikan, kabarnya tetap tersimpan di halaman Notifikasi.",
             ) {
                 GroupedRow(
-                    title = "Notifikasi",
+                    title = "Pop-up notifikasi",
                     icon = Icons.Rounded.Notifications,
                     trailing = {
                         Switch(
@@ -123,7 +125,7 @@ fun ProfileScreen(
             if (state.demoAccounts.isNotEmpty()) {
                 GroupedSection(
                     header = "Ganti akun demo",
-                    footer = "Data tersimpan di perangkat ini. Ganti akun untuk mencoba alur pemilik, penemu, dan admin.",
+                    footer = "Data tersimpan di perangkat ini. Ganti akun untuk mencoba alur pemilik, penemu, petugas, dan admin.",
                 ) {
                     state.demoAccounts.forEachIndexed { i, u ->
                         if (i > 0) RowDivider(68.dp)
@@ -133,7 +135,7 @@ fun ProfileScreen(
                             showChevron = true,
                             onClick = { viewModel.switchTo(u.id) },
                             modifier = Modifier,
-                            trailing = { if (u.isAdmin) Pill("Admin", FoundIt.colors.secondaryLabel) },
+                            trailing = { u.roleLabel?.let { Pill(it, FoundIt.colors.secondaryLabel) } },
                             icon = null,
                         )
                     }
@@ -168,3 +170,10 @@ fun ProfileScreen(
         )
     }
 }
+
+private val User.roleLabel: String?
+    get() = when (role) {
+        UserRole.ADMIN -> "Admin"
+        UserRole.PETUGAS -> "Petugas"
+        UserRole.USER -> null
+    }

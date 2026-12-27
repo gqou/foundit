@@ -1,5 +1,7 @@
 package com.leprompt.foundit.work
 
+import com.leprompt.foundit.data.model.NotificationType
+import com.leprompt.foundit.data.repository.NotificationDraft
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -31,7 +33,7 @@ object NotificationHelper {
                 NotificationChannel(CHANNEL_CLAIM, "Klaim masuk", NotificationManager.IMPORTANCE_HIGH)
                     .apply { description = "Kabar saat ada yang mengklaim barang temuanmu" },
                 NotificationChannel(CHANNEL_REMINDER, "Pengingat", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = "Pengingat serah terima barang" },
+                    .apply { description = "Pengingat serah terima dan menutup laporan" },
             )
         )
     }
@@ -50,44 +52,27 @@ object NotificationHelper {
         )
     }
 
-    fun notifyMatch(context: Context, foundReportId: Long, title: String, body: String) {
+    /** Pop-up Android untuk notifikasi yang sudah tersimpan dengan id [notificationId]. */
+    fun show(context: Context, notificationId: Long, draft: NotificationDraft) {
         if (!canPost(context)) return
-        val notification = NotificationCompat.Builder(context, CHANNEL_MATCH)
+        val id = notificationId.toInt()
+        val channel = when (draft.type) {
+            NotificationType.MATCH -> CHANNEL_MATCH
+            NotificationType.CLAIM -> CHANNEL_CLAIM
+            NotificationType.HANDOVER_REMINDER, NotificationType.CLOSE_REMINDER -> CHANNEL_REMINDER
+        }
+        val urgent = channel != CHANNEL_REMINDER
+        val path = if (draft.type == NotificationType.HANDOVER_REMINDER && draft.claimId != null) "handover/${draft.claimId}"
+        else "report/${draft.reportId}"
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_foundit)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentTitle(draft.title)
+            .setContentText(draft.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(draft.body))
+            .setPriority(if (urgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
-            .setContentIntent(deepLinkIntent(context, "report/$foundReportId", foundReportId.toInt()))
-            .build()
-        runCatching { NotificationManagerCompat.from(context).notify(foundReportId.toInt(), notification) }
-    }
-
-    fun notifyClaim(context: Context, claimId: Long, reportId: Long, body: String) {
-        if (!canPost(context)) return
-        val id = 20_000 + claimId.toInt()
-        val notification = NotificationCompat.Builder(context, CHANNEL_CLAIM)
-            .setSmallIcon(R.drawable.ic_stat_foundit)
-            .setContentTitle("Ada klaim masuk")
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(deepLinkIntent(context, "report/$reportId", id))
+            .setContentIntent(deepLinkIntent(context, path, id))
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
-    }
-
-    fun notifyReminder(context: Context, claimId: Long, body: String) {
-        if (!canPost(context)) return
-        val notification = NotificationCompat.Builder(context, CHANNEL_REMINDER)
-            .setSmallIcon(R.drawable.ic_stat_foundit)
-            .setContentTitle("Serah terima belum selesai")
-            .setContentText(body)
-            .setAutoCancel(true)
-            .setContentIntent(deepLinkIntent(context, "handover/$claimId", 10_000 + claimId.toInt()))
-            .build()
-        runCatching { NotificationManagerCompat.from(context).notify(10_000 + claimId.toInt(), notification) }
     }
 }

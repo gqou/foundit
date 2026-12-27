@@ -8,6 +8,7 @@ sealed class Screen(val route: String) {
     data object Feed : Screen("feed")
     data object Activity : Screen("activity")
     data object Profile : Screen("profile")
+    data object Notifications : Screen("notifications")
     data object Moderation : Screen("admin/moderation")
 
     data object CreateReport : Screen("report/create?type={type}&lostId={lostId}") {

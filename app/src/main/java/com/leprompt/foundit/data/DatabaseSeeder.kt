@@ -24,8 +24,11 @@ class DatabaseSeeder(
         db.withTransaction {
             val idsByEmail = payload.users.associate { dto ->
                 val role = UserRole.entries.firstOrNull { it.name == dto.role } ?: UserRole.USER
-                dto.email to db.userDao().insert(UserEntity(name = dto.name, email = dto.email, role = role))
+                dto.email to db.userDao().insert(
+                    UserEntity(name = dto.name, email = dto.email, role = role, postLocation = dto.postLocation)
+                )
             }
+            val postsByEmail = payload.users.associate { it.email to it.postLocation }
             payload.reports.forEach { dto ->
                 val ownerId = idsByEmail[dto.ownerEmail] ?: return@forEach
                 val type = ReportType.entries.firstOrNull { it.name == dto.type } ?: return@forEach
@@ -42,6 +45,7 @@ class DatabaseSeeder(
                         createdAt = occurredAt + hour / 2,
                         status = dto.status,
                         resolvedAt = if (dto.status == "DIKEMBALIKAN") occurredAt + 2 * hour else null,
+                        storedAt = postsByEmail[dto.ownerEmail].takeIf { type == ReportType.FOUND },
                     ),
                     dto.questions,
                 )

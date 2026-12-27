@@ -11,6 +11,8 @@ data class SeedUserDto(
     val name: String,
     val email: String,
     val role: String = "USER",
+    /** Nama Building, hanya untuk akun Petugas. */
+    val postLocation: String? = null,
 )
 
 @Serializable

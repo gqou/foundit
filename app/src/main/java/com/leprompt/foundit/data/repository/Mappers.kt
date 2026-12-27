@@ -1,5 +1,10 @@
 package com.leprompt.foundit.data.repository
 
+import com.leprompt.foundit.data.local.entity.NotificationEntity
+import com.leprompt.foundit.data.local.entity.PickupEntity
+import com.leprompt.foundit.data.model.AppNotification
+import com.leprompt.foundit.data.model.Pickup
+import com.leprompt.foundit.data.model.UserRole
 import com.leprompt.foundit.data.local.entity.ClaimRow
 import com.leprompt.foundit.data.local.entity.ReportWithOwner
 import com.leprompt.foundit.data.local.entity.UserEntity
@@ -20,7 +25,18 @@ internal const val SEPARATOR = '\u001F'
 internal fun String?.splitQuestions(): List<String> =
     this?.split(SEPARATOR)?.filter { it.isNotBlank() }.orEmpty()
 
-internal fun UserEntity.toModel() = User(id, name, email, role, isBlocked)
+internal fun UserEntity.toModel() = User(
+    id, name, email, role, isBlocked,
+    postLocation = postLocation.takeIf { role == UserRole.PETUGAS }.toBuilding(),
+)
+
+/** Lokasi opsional: nama yang kosong atau tidak dikenal menjadi `null`, bukan lokasi bawaan. */
+internal fun String?.toBuilding(): Building? = Building.entries.firstOrNull { it.name == this }
+
+internal fun NotificationEntity.toModel() =
+    AppNotification(id, type, title, body, reportId, claimId, createdAt, isRead)
+
+internal fun PickupEntity.toModel() = Pickup(officerName, receiverName, receiverIdNumber, pickedUpAt)
 
 internal fun ReportWithOwner.toModel(): Report = when (type) {
     ReportType.LOST -> LostReport(
@@ -39,6 +55,7 @@ internal fun ReportWithOwner.toModel(): Report = when (type) {
         status = FoundStatus.entries.firstOrNull { it.name == status } ?: FoundStatus.DITEMUKAN,
         questions = questions.splitQuestions(),
         linkedReportId = linkedReportId,
+        storedAt = storedAt.toBuilding(),
     )
 }
 

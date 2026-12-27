@@ -1,5 +1,9 @@
 package com.leprompt.foundit.ui.screens.feed
 
+import com.leprompt.foundit.data.repository.NotificationRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.leprompt.foundit.data.model.Building
@@ -44,18 +48,25 @@ data class FeedUiState(
     val filter: FeedFilter = FeedFilter(),
     val reports: List<Report> = emptyList(),
     val totalActive: Int = 0,
+    val unreadCount: Int = 0,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FeedViewModel(
     reports: ReportRepository,
     users: UserRepository,
+    notifications: NotificationRepository,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(FeedFilter())
 
+    private val unread = users.currentUser.flatMapLatest { user ->
+        user?.let { notifications.observeUnreadCount(it.id) } ?: flowOf(0)
+    }
+
     val uiState: StateFlow<FeedUiState> = combine(
-        reports.observeReports(), users.currentUser, filter,
-    ) { all, user, f ->
+        reports.observeReports(), users.currentUser, filter, unread,
+    ) { all, user, f, unreadCount ->
         val visible = all.filterNot { it.isHidden }
         FeedUiState(
             isLoading = false,
@@ -63,6 +74,7 @@ class FeedViewModel(
             filter = f,
             reports = applyFilter(visible, f),
             totalActive = visible.count { it.isActive },
+            unreadCount = unreadCount,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FeedUiState())
 

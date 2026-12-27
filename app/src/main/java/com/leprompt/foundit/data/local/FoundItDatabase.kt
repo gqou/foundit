@@ -1,5 +1,8 @@
 package com.leprompt.foundit.data.local
 
+import com.leprompt.foundit.data.local.dao.NotificationDao
+import com.leprompt.foundit.data.local.entity.NotificationEntity
+import com.leprompt.foundit.data.local.entity.PickupEntity
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
@@ -39,8 +42,10 @@ class Converters {
         MessageEntity::class,
         HandoverEntity::class,
         ModerationFlagEntity::class,
+        PickupEntity::class,
+        NotificationEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -49,6 +54,7 @@ abstract class FoundItDatabase : RoomDatabase() {
     abstract fun reportDao(): ReportDao
     abstract fun claimDao(): ClaimDao
     abstract fun messageDao(): MessageDao
+    abstract fun notificationDao(): NotificationDao
 
     companion object {
         @Volatile

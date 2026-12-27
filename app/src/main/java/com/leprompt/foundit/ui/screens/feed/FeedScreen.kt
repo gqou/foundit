@@ -1,5 +1,6 @@
 package com.leprompt.foundit.ui.screens.feed
 
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -89,6 +90,7 @@ fun FeedScreen(
     contentPadding: PaddingValues,
     onOpenReport: (Long) -> Unit,
     onCreate: (ReportType) -> Unit,
+    onOpenNotifications: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -102,6 +104,16 @@ fun FeedScreen(
             LargeTopAppBar(
                 title = { Text("Temukan") },
                 actions = {
+                    IconButton(onClick = onOpenNotifications) {
+                        BadgedBox(badge = {
+                            if (state.unreadCount > 0) Badge { Text(if (state.unreadCount > 99) "99+" else "${state.unreadCount}") }
+                        }) {
+                            Icon(
+                                Icons.Rounded.Notifications,
+                                contentDescription = if (state.unreadCount > 0) "Notifikasi, ${state.unreadCount} belum dibaca" else "Notifikasi",
+                            )
+                        }
+                    }
                     IconButton(onClick = { showFilters = true }) {
                         BadgedBox(badge = {
                             if (state.filter.advancedCount > 0) Badge { Text("${state.filter.advancedCount}") }
@@ -116,7 +128,10 @@ fun FeedScreen(
             )
         },
         floatingActionButton = {
-            CreateFab(onClick = { showCreateSheet = true }, modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()))
+            CreateFab(
+                // Petugas hanya mencatat barang temuan, jadi tidak perlu memilih jenis laporan.
+                onClick = { if (state.user?.isOfficer == true) onCreate(ReportType.FOUND) else showCreateSheet = true },
+                modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()))
         },
     ) { inner ->
         LazyVerticalGrid(

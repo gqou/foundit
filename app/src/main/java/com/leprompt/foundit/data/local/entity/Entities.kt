@@ -1,5 +1,6 @@
 package com.leprompt.foundit.data.local.entity
 
+import com.leprompt.foundit.data.model.NotificationType
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -15,6 +16,8 @@ data class UserEntity(
     val email: String,
     val role: UserRole = UserRole.USER,
     val isBlocked: Boolean = false,
+    /** Nama Building untuk akun Petugas. */
+    val postLocation: String? = null,
 )
 
 @Entity(
@@ -40,6 +43,8 @@ data class ReportEntity(
     val isHidden: Boolean = false,
     val linkedReportId: Long? = null,
     val resolvedAt: Long? = null,
+    /** Nama Building tempat titip; NULL jika barang disimpan penemu. */
+    val storedAt: String? = null,
 )
 
 /** Pertanyaan untuk pengklaim. Jawabannya dinilai penemu, jadi tidak disimpan di sini. */
@@ -126,6 +131,48 @@ data class ModerationFlagEntity(
     val createdAt: Long,
 )
 
+/** Penyerahan barang titipan di pos. HandoverEntity tidak dipakai karena selalu terhubung ke klaim. */
+@Entity(
+    tableName = "pickups",
+    foreignKeys = [ForeignKey(
+        entity = ReportEntity::class, parentColumns = ["id"], childColumns = ["reportId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index(value = ["reportId"], unique = true)],
+)
+data class PickupEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val reportId: Long,
+    /** Akun pos yang menyerahkan. */
+    val officerId: Long,
+    /** Nama satpam yang bertugas. */
+    val officerName: String,
+    val receiverName: String?,
+    val receiverIdNumber: String?,
+    val pickedUpAt: Long,
+)
+
+@Entity(
+    tableName = "notifications",
+    foreignKeys = [ForeignKey(
+        entity = UserEntity::class, parentColumns = ["id"], childColumns = ["userId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("userId")],
+)
+data class NotificationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Penerima notifikasi. */
+    val userId: Long,
+    val type: NotificationType,
+    val title: String,
+    val body: String,
+    val reportId: Long,
+    val claimId: Long? = null,
+    val createdAt: Long,
+    val isRead: Boolean = false,
+)
+
 /** Hasil JOIN laporan + nama pemilik + daftar pertanyaan (tanpa jawaban). */
 data class ReportWithOwner(
     val id: Long,
@@ -141,6 +188,7 @@ data class ReportWithOwner(
     val status: String,
     val isHidden: Boolean,
     val linkedReportId: Long?,
+    val storedAt: String?,
     /** Teks pertanyaan dipisah karakter US (\u001F); NULL jika tidak ada. */
     val questions: String?,
 )

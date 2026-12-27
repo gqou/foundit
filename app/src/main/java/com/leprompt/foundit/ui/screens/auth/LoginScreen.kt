@@ -62,6 +62,7 @@ object LoginTestTags {
 private val DEMO_ACCOUNTS = listOf(
     "Rani" to "rani@students.uii.ac.id",
     "Bima" to "bima@students.uii.ac.id",
+    "Satpam" to "pos.satpam@uii.ac.id",
     "Admin" to "admin@uii.ac.id",
 )
 
@@ -174,9 +175,13 @@ fun LoginContent(
                 color = FoundIt.colors.secondaryLabel,
             )
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DEMO_ACCOUNTS.forEach { (name, email) ->
-                    TintedButton(text = name, onClick = { onDemo(email) }, modifier = Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DEMO_ACCOUNTS.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { (name, email) ->
+                            TintedButton(text = name, onClick = { onDemo(email) }, modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(32.dp))

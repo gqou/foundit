@@ -72,6 +72,8 @@ class FoundReport(
     val questions: List<String>,
     /** Laporan hilang yang dijawab penemu lewat "Saya menemukan barang ini". */
     val linkedReportId: Long? = null,
+    /** Pos tempat barang dititipkan; `null` jika barang disimpan penemu. */
+    val storedAt: Building? = null,
 ) : Report(id, userId, ownerName, category, building, description, photoUri, occurredAt, createdAt, isHidden) {
     override val type = ReportType.FOUND
     override val statusLabel: String get() = status.label
@@ -79,5 +81,6 @@ class FoundReport(
         get() = status == FoundStatus.DITEMUKAN || status == FoundStatus.DALAM_KLAIM
     override val isResolved: Boolean get() = status == FoundStatus.DIKEMBALIKAN
 
-    val isClaimable: Boolean get() = status == FoundStatus.DITEMUKAN
+    /** Barang titipan tidak diklaim lewat aplikasi, tetapi diambil langsung di pos. */
+    val isClaimable: Boolean get() = status == FoundStatus.DITEMUKAN && storedAt == null
 }

@@ -1,5 +1,11 @@
 package com.leprompt.foundit.data.repository
 
+import com.leprompt.foundit.data.model.CloseReason
+import com.leprompt.foundit.data.model.Pickup
+import com.leprompt.foundit.data.model.PickupForm
+import com.leprompt.foundit.data.model.PickupResult
+import com.leprompt.foundit.data.model.User
+import com.leprompt.foundit.domain.PickupRules
 import com.leprompt.foundit.data.model.Building
 import com.leprompt.foundit.data.model.Category
 import com.leprompt.foundit.data.model.FlaggedReport
@@ -18,9 +24,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /** Implementasi #2: data di memori untuk unit test dan Compose Preview. */
-class FakeReportRepository(initial: List<Report> = sampleReports()) : ReportRepository {
+class FakeReportRepository(
+    initial: List<Report> = sampleReports(),
+    /** Akun Petugas dan posnya, pengganti tabel users. */
+    private val officerPosts: Map<Long, Building> = emptyMap(),
+) : ReportRepository {
 
     private val reports = MutableStateFlow(initial)
+    private val pickups = MutableStateFlow<Map<Long, Pair<Long, Pickup>>>(emptyMap())
     private val flags = MutableStateFlow<List<Triple<Long, Long, String>>>(emptyList())
     private var nextId = (initial.maxOfOrNull { it.id } ?: 0L) + 1
 
@@ -46,7 +57,7 @@ class FakeReportRepository(initial: List<Report> = sampleReports()) : ReportRepo
             ReportType.FOUND -> FoundReport(
                 id, draft.userId, "Saya", draft.category, draft.building, draft.description,
                 draft.photoUri, draft.occurredAt, now, false, FoundStatus.DITEMUKAN,
-                draft.questions, draft.linkedReportId,
+                draft.questions, draft.linkedReportId, officerPosts[draft.userId],
             )
         }
         reports.update { it + report }
@@ -58,7 +69,9 @@ class FakeReportRepository(initial: List<Report> = sampleReports()) : ReportRepo
         return ReportMatcher.findMatches(target, reports.value)
     }
 
-    override suspend fun closeReport(id: Long) {
+    override suspend fun closeReport(id: Long, reason: CloseReason): Boolean {
+        val target = getReport(id) ?: return false
+        if ((target as? FoundReport)?.status == FoundStatus.DALAM_KLAIM) return false
         reports.update { list ->
             list.map { r ->
                 if (r.id != id) r else when (r) {
@@ -68,7 +81,20 @@ class FakeReportRepository(initial: List<Report> = sampleReports()) : ReportRepo
                 }
             }
         }
+        return true
     }
+
+    override suspend fun handOverStored(reportId: Long, officerId: Long, form: PickupForm): PickupResult {
+        val report = getReport(reportId) as? FoundReport ?: return PickupResult.NotAllowed
+        PickupRules.precheck(officerPosts[officerId], report.storedAt, report.status, form)?.let { return it }
+        val pickup = Pickup(form.officerName, form.receiverName, form.receiverIdNumber, System.currentTimeMillis())
+        pickups.update { it + (reportId to (officerId to pickup)) }
+        reports.update { list -> list.map { if (it.id == reportId) report.copyStatus(FoundStatus.DIKEMBALIKAN) else it } }
+        return PickupResult.Success
+    }
+
+    override fun observePickup(reportId: Long, viewer: User): Flow<Pickup?> =
+        pickups.map { all -> all[reportId]?.takeIf { (officerId, _) -> viewer.isAdmin || officerId == viewer.id }?.second }
 
     override suspend fun flagReport(reportId: Long, reporterId: Long, reason: String): Boolean {
         if (flags.value.any { it.first == reportId && it.second == reporterId }) return false
@@ -102,7 +128,7 @@ class FakeReportRepository(initial: List<Report> = sampleReports()) : ReportRepo
 
     private fun FoundReport.copyStatus(s: FoundStatus) = FoundReport(
         id, userId, ownerName, category, building, description, photoUri,
-        occurredAt, createdAt, isHidden, s, questions, linkedReportId,
+        occurredAt, createdAt, isHidden, s, questions, linkedReportId, storedAt,
     )
 
     private fun Report.copyHidden(hidden: Boolean): Report = when (this) {
@@ -112,7 +138,7 @@ class FakeReportRepository(initial: List<Report> = sampleReports()) : ReportRepo
         )
         is FoundReport -> FoundReport(
             id, userId, ownerName, category, building, description, photoUri,
-            occurredAt, createdAt, hidden, status, questions, linkedReportId,
+            occurredAt, createdAt, hidden, status, questions, linkedReportId, storedAt,
         )
         else -> this
     }

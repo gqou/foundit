@@ -32,6 +32,8 @@ data class CreateReportUiState(
     val questions: List<String> = listOf(""),
     /** Laporan hilang yang sedang dijawab lewat "Saya menemukan barang ini". */
     val answeredLost: LostReport? = null,
+    /** Pos milik akun petugas. Barang yang dicatatnya otomatis berstatus titipan di pos ini. */
+    val storedAt: Building? = null,
     val isSaving: Boolean = false,
     val error: String? = null,
     val savedReportId: Long? = null,
@@ -66,6 +68,10 @@ class CreateReportViewModel(
     val uiState: StateFlow<CreateReportUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            val post = users.currentUser.first()?.postLocation ?: return@launch
+            _uiState.update { it.copy(type = ReportType.FOUND, storedAt = post) }
+        }
         savedStateHandle.get<Long>(Screen.CreateReport.ARG_LOST_ID)?.takeIf { it > 0 }?.let { lostId ->
             viewModelScope.launch {
                 val lost = (reports.getReport(lostId) as? LostReport)?.takeIf { it.isActive } ?: return@launch
@@ -74,7 +80,9 @@ class CreateReportViewModel(
         }
     }
 
-    fun onTypeChange(type: ReportType) = _uiState.update { it.copy(type = type, error = null) }
+    fun onTypeChange(type: ReportType) = _uiState.update {
+        if (it.storedAt != null) it else it.copy(type = type, error = null)
+    }
     fun onDescriptionChange(v: String) = _uiState.update { it.copy(description = v.take(280)) }
     fun onCategoryChange(c: Category) = _uiState.update { it.copy(category = c) }
     fun onBuildingChange(b: Building) = _uiState.update { it.copy(building = b) }

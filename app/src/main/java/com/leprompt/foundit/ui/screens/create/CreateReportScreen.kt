@@ -1,5 +1,6 @@
 package com.leprompt.foundit.ui.screens.create
 
+import androidx.compose.material.icons.rounded.LocalPolice
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -134,14 +135,19 @@ fun CreateReportScreen(
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             val answeredLost = state.answeredLost
-            if (answeredLost == null) {
+            state.storedAt?.let { post ->
+                GroupedSection(footer = "Terisi otomatis dari akun pos ini. Pemilik mengambil barangnya langsung di pos.") {
+                    GroupedRow(title = "Dititipkan di", icon = Icons.Rounded.LocalPolice, value = post.label)
+                }
+            }
+            if (answeredLost == null && state.storedAt == null) {
                 SegmentedControl(
                     options = listOf("Saya kehilangan", "Saya menemukan"),
                     selectedIndex = state.type.ordinal,
                     onSelect = { viewModel.onTypeChange(ReportType.entries[it]) },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
-            } else {
+            } else if (answeredLost != null) {
                 GroupedSection(
                     header = "Barang yang kamu temukan",
                     footer = "Pemiliknya dikabari setelah laporan ini terkirim, walaupun lokasinya berbeda.",
@@ -188,7 +194,7 @@ fun CreateReportScreen(
 
             GroupedSection(header = "Lokasi & waktu") {
                 GroupedRow(
-                    title = "Lokasi",
+                    title = if (state.storedAt != null) "Ditemukan di" else "Lokasi",
                     icon = Icons.Rounded.LocationOn,
                     value = state.building?.label ?: "Pilih",
                     showChevron = true,
@@ -418,6 +424,8 @@ private fun QuestionsSection(state: CreateReportUiState, vm: CreateReportViewMod
     GroupedSection(
         header = "Pertanyaan untuk pemilik",
         footer = when {
+            state.storedAt != null && state.questions.any { it.isNotBlank() } ->
+                "Tanyakan ini langsung saat pemilik datang ke pos."
             state.questions.any { it.isNotBlank() } ->
                 "Kamu yang menilai jawabannya nanti, dengan mengecek barangnya langsung."
             state.category == null -> "Boleh dikosongkan. Nanti dipakai pertanyaan bawaan sesuai kategori."

@@ -6,13 +6,17 @@ data class User(
     val email: String,
     val role: UserRole,
     val isBlocked: Boolean,
+    /** Pos milik akun Petugas; `null` untuk peran lain. */
+    val postLocation: Building? = null,
 ) {
     val isAdmin: Boolean get() = role == UserRole.ADMIN
+    val isOfficer: Boolean get() = role == UserRole.PETUGAS
     val initials: String
         get() = name.split(" ").filter { it.isNotBlank() }.take(2)
             .joinToString("") { it.first().uppercase() }
             .ifEmpty { "?" }
-    val firstName: String get() = name.substringBefore(" ")
+    /** Nama panggilan. Akun pos ditampilkan utuh karena bukan nama orang. */
+    val firstName: String get() = if (isOfficer) name else name.substringBefore(" ")
 }
 
 /** Data yang diisi pengguna saat membuat laporan. */
@@ -75,6 +79,44 @@ data class FlaggedReport(
     val flagCount: Int,
     val reasons: List<String>,
 )
+
+/** Notifikasi yang tersimpan di halaman Notifikasi. */
+data class AppNotification(
+    val id: Long,
+    val type: NotificationType,
+    val title: String,
+    val body: String,
+    val reportId: Long,
+    val claimId: Long?,
+    val createdAt: Long,
+    val isRead: Boolean,
+)
+
+/** Data yang dicatat petugas saat menyerahkan barang titipan. */
+data class PickupForm(
+    val receiverName: String = "",
+    val receiverIdNumber: String = "",
+    val officerName: String = "",
+) {
+    val isComplete: Boolean
+        get() = receiverName.isNotBlank() && receiverIdNumber.isNotBlank() && officerName.isNotBlank()
+}
+
+/** Catatan penyerahan. Nama dan NIM/NIP menjadi `null` setelah masa retensi 90 hari. */
+data class Pickup(
+    val officerName: String,
+    val receiverName: String?,
+    val receiverIdNumber: String?,
+    val pickedUpAt: Long,
+)
+
+/** Hasil penyerahan barang titipan. */
+sealed interface PickupResult {
+    data object Success : PickupResult
+    data object NotAllowed : PickupResult
+    data object AlreadyProcessed : PickupResult
+    data object Incomplete : PickupResult
+}
 
 /** Hasil pengajuan klaim — semua cabang wajib ditangani lewat `when`. */
 sealed interface ClaimResult {

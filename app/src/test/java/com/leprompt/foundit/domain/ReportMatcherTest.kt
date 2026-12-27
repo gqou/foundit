@@ -23,10 +23,11 @@ class ReportMatcherTest {
     private fun found(
         id: Long = 2, userId: Long = 2, category: Category = Category.DOMPET,
         building: Building = Building.FTI, at: Long = now, hidden: Boolean = false, linkedTo: Long? = null,
-    ) = FoundReport(id, userId, "B", category, building, "y", null, at, at, hidden, FoundStatus.DITEMUKAN, listOf("q"), linkedTo)
+        storedAt: Building? = null,
+    ) = FoundReport(id, userId, "B", category, building, "y", null, at, at, hidden, FoundStatus.DITEMUKAN, listOf("q"), linkedTo, storedAt)
 
     @Test
-    fun `kategori dan gedung sama dalam 3 hari dianggap cocok`() {
+    fun `kategori sama dalam 3 hari dianggap cocok`() {
         assertTrue(ReportMatcher.matches(lost(), found(at = now + 2 * day)))
         assertTrue(ReportMatcher.matches(lost(), found(at = now - 3 * day)))
     }
@@ -37,9 +38,51 @@ class ReportMatcherTest {
     }
 
     @Test
-    fun `kategori atau gedung berbeda tidak cocok`() {
+    fun `kategori berbeda tidak cocok`() =
         assertFalse(ReportMatcher.matches(lost(), found(category = Category.KUNCI)))
-        assertFalse(ReportMatcher.matches(lost(), found(building = Building.FBE)))
+
+    @Test
+    fun `lokasi berbeda tetap cocok tetapi urutannya di bawah lokasi sama`() {
+        val elsewhere = found(id = 10, building = Building.KANTIN, at = now)
+        val sameSpot = found(id = 11, at = now + 2 * day)
+        assertTrue(ReportMatcher.matches(lost(), elsewhere))
+        assertEquals(listOf(11L, 10L), ReportMatcher.findMatches(lost(), listOf(elsewhere, sameSpot)).map { it.id })
+    }
+
+    @Test
+    fun `yang dikabari selalu pemilik barang hilang, bukan pembuat laporan temuan`() {
+        val owners = listOf(lost(id = 1, userId = 1), lost(id = 3, userId = 1), lost(id = 4, userId = 7))
+        assertEquals(listOf(1L, 7L), MatchNotices.plan(found(), owners).map { it.recipientId })
+
+        val single = MatchNotices.plan(lost(), listOf(found(id = 8), found(id = 9))).single()
+        assertEquals(1L, single.recipientId)
+        assertEquals(8L, single.foundReportId)
+        assertTrue(MatchNotices.plan(lost(), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `isi kabar dibedakan menurut lokasi, laporan terhubung, dan titipan`() {
+        fun title(f: FoundReport) = MatchNotices.plan(f, listOf(lost())).single().title
+        assertEquals("Mungkin ini barangmu", title(found()))
+        assertEquals("Ada barang serupa di lokasi lain", title(found(building = Building.KANTIN)))
+        assertEquals("Ada yang menemukan barangmu", title(found(building = Building.KANTIN, linkedTo = 1)))
+        val body = MatchNotices.plan(found(storedAt = Building.POS_SATPAM), listOf(lost())).single().body
+        assertTrue(body.contains("dititipkan di ${Building.POS_SATPAM.label}"))
+    }
+
+    @Test
+    fun `pengingat menutup laporan mengikuti jalur pengembalian`() {
+        val mine = lost(id = 1, userId = 1)
+        val others = lost(id = 4, userId = 7)
+        val old = lost(id = 5, userId = 1, at = now - 30 * day)
+        val closed = lost(id = 6, userId = 1, status = LostStatus.DITUTUP)
+        val all = listOf(mine, others, old, closed)
+        fun ids(f: FoundReport, owner: Long?) = ReportMatcher.closeCandidates(f, all, owner).map { it.id }
+
+        assertEquals("penerima diketahui", listOf(1L, 5L), ids(found(), 1))
+        assertEquals("titipan, penerima tidak diketahui", listOf(1L, 4L), ids(found(storedAt = Building.POS_SATPAM), null))
+        assertEquals("terhubung langsung", listOf(4L), ids(found(linkedTo = 4), null))
+        assertEquals("yang terhubung sudah tertutup", emptyList<Long>(), ids(found(linkedTo = 6), 1))
     }
 
     @Test

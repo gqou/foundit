@@ -1,5 +1,13 @@
 package com.leprompt.foundit.ui.screens.detail
 
+import com.leprompt.foundit.data.model.CloseReason
+import com.leprompt.foundit.data.model.FoundReport
+import com.leprompt.foundit.data.model.Pickup
+import com.leprompt.foundit.data.model.PickupForm
+import com.leprompt.foundit.data.model.PickupResult
+import com.leprompt.foundit.data.repository.NotificationRepository
+import com.leprompt.foundit.work.WorkScheduler
+import kotlinx.coroutines.flow.first
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,9 +38,14 @@ data class ReportDetailUiState(
     val claims: List<Claim> = emptyList(),
     val matches: List<Report> = emptyList(),
     val message: String? = null,
+    val pickup: Pickup? = null,
+    val isHandingOver: Boolean = false,
 ) {
     val isOwner: Boolean get() = report?.isOwnedBy(viewer?.id) == true
     val isAdmin: Boolean get() = viewer?.isAdmin == true
+    /** Hanya pos yang menyimpan barang yang bisa menyerahkannya. */
+    val canHandOver: Boolean
+        get() = (report as? FoundReport)?.storedAt?.let { it == viewer?.postLocation } == true
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -41,6 +54,8 @@ class ReportDetailViewModel(
     private val reports: ReportRepository,
     private val claims: ClaimRepository,
     private val users: UserRepository,
+    private val notifications: NotificationRepository,
+    private val scheduler: WorkScheduler,
 ) : ViewModel() {
 
     val reportId: Long = requireNotNull(savedStateHandle.get<Long>(Screen.ReportDetail.ARG_ID)) {
@@ -48,6 +63,17 @@ class ReportDetailViewModel(
     }
 
     private val message = MutableStateFlow<String?>(null)
+
+    private val isHandingOver = MutableStateFlow(false)
+
+    init {
+        // Membuka laporan berarti notifikasinya sudah dilihat, termasuk yang dibuka dari pop-up.
+        viewModelScope.launch { users.currentUser.first()?.let { notifications.markReportRead(it.id, reportId) } }
+    }
+
+    private val pickupFlow = users.currentUser.flatMapLatest { u ->
+        u?.let { reports.observePickup(reportId, it) } ?: flowOf(null)
+    }
 
     private val reportFlow = reports.observeReport(reportId)
 
@@ -68,18 +94,41 @@ class ReportDetailViewModel(
         }
 
     val uiState: StateFlow<ReportDetailUiState> = combine(
-        reportFlow, users.currentUser, attemptFlow, claimsFlow, combine(matchesFlow, message) { m, msg -> m to msg },
-    ) { report, viewer, attempt, claimList, (matches, msg) ->
+        reportFlow, users.currentUser, attemptFlow, claimsFlow, combine(matchesFlow, message, pickupFlow, isHandingOver, ::Extras),
+    ) { report, viewer, attempt, claimList, extras ->
         ReportDetailUiState(
             isLoading = false,
             report = report?.takeIf { !it.isHidden || viewer?.isAdmin == true || it.isOwnedBy(viewer?.id) },
             viewer = viewer,
             myAttempt = attempt,
             claims = claimList,
-            matches = matches,
-            message = msg,
+            matches = extras.matches,
+            message = extras.message,
+            pickup = extras.pickup,
+            isHandingOver = extras.isHandingOver,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReportDetailUiState())
+
+    private data class Extras(
+        val matches: List<Report>, val message: String?, val pickup: Pickup?, val isHandingOver: Boolean,
+    )
+
+    fun handOver(form: PickupForm) = launchWithUser { user ->
+        if (isHandingOver.value) return@launchWithUser
+        isHandingOver.value = true
+        try {
+            val result = reports.handOverStored(reportId, user.id, form)
+            if (result is PickupResult.Success) scheduler.scheduleCloseReminder(reportId)
+            message.value = when (result) {
+                PickupResult.Success -> "Penyerahan tersimpan."
+                PickupResult.NotAllowed -> "Hanya pos yang menyimpan barang ini yang bisa menyerahkannya."
+                PickupResult.AlreadyProcessed -> "Barang ini sudah diproses."
+                PickupResult.Incomplete -> "Lengkapi nama dan NIM/NIP pengambil serta nama satpam."
+            }
+        } finally {
+            isHandingOver.value = false
+        }
+    }
 
     fun flag(reason: String) = launchWithUser { user ->
         val ok = reports.flagReport(reportId, user.id, reason)
@@ -93,10 +142,10 @@ class ReportDetailViewModel(
         message.value = if (hidden) "Postingan ditampilkan kembali." else "Postingan disembunyikan dari feed."
     }
 
-    fun closeReport() = launchWithUser { user ->
+    fun closeReport(reason: CloseReason) = launchWithUser { user ->
         if (uiState.value.report?.isOwnedBy(user.id) != true) return@launchWithUser
-        reports.closeReport(reportId)
-        message.value = "Laporan ditutup."
+        message.value = if (reports.closeReport(reportId, reason)) "Laporan ditutup."
+        else "Batalkan serah terima yang sedang berjalan dulu, baru tutup laporan."
     }
 
     fun approve(claimId: Long) = launchWithUser { user ->

@@ -13,7 +13,7 @@ enum class LostStatus(val label: String) {
     DITUTUP("Ditutup");
 }
 
-/** Status laporan temuan: DITEMUKAN → DALAM_KLAIM → DIKEMBALIKAN / DITUTUP. */
+/** Status laporan temuan: DITEMUKAN → DALAM_KLAIM → DIKEMBALIKAN / DITUTUP. Barang titipan melewati DALAM_KLAIM. */
 enum class FoundStatus(val label: String) {
     DITEMUKAN("Ditemukan"),
     DALAM_KLAIM("Dalam klaim"),
@@ -30,7 +30,17 @@ enum class ClaimStatus(val label: String) {
     val isActive: Boolean get() = this == MENUNGGU || this == DISETUJUI
 }
 
-enum class UserRole { USER, ADMIN }
+/** PETUGAS adalah akun pos satpam: satu pos memakai satu akun. */
+enum class UserRole { USER, PETUGAS, ADMIN }
+
+/** Jenis notifikasi, menentukan ikon dan channel Android yang dipakai. */
+enum class NotificationType { MATCH, CLAIM, HANDOVER_REMINDER, CLOSE_REMINDER }
+
+/** Alasan menutup laporan. [claimMessage] dibaca pengklaim yang klaimnya masih menunggu. */
+enum class CloseReason(val label: String, val claimMessage: String) {
+    OTHER("Alasan lain", "Laporan ditutup oleh penemu."),
+    MOVED_TO_POST("Sudah dititipkan ke pos satpam", "Barang sudah dititipkan ke pos satpam. Cek laporan dari pos di feed."),
+}
 
 /**
  * Kategori barang. [ownQuestion] adalah pertanyaan bawaan khusus kategori itu;

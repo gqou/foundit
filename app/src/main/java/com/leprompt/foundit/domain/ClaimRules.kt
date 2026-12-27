@@ -24,6 +24,7 @@ object ClaimRules {
     /**
      * Pemeriksaan sebelum klaim disimpan.
      * @param myStatus status klaim pengguna ini untuk barang yang sama, `null` jika belum pernah.
+     * @param isStored barang dititipkan di pos, sehingga tidak diklaim lewat aplikasi.
      * @return hasil penolakan, atau `null` jika pengguna boleh mengajukan.
      */
     fun precheck(
@@ -31,8 +32,9 @@ object ClaimRules {
         foundStatus: FoundStatus,
         myStatus: ClaimStatus?,
         attemptsUsed: Int,
+        isStored: Boolean = false,
     ): ClaimResult? = when {
-        isFinder -> ClaimResult.NotAllowed
+        isFinder || isStored -> ClaimResult.NotAllowed
         myStatus?.isActive == true -> ClaimResult.AlreadySubmitted
         foundStatus == FoundStatus.DALAM_KLAIM -> ClaimResult.AlreadyClaimed
         foundStatus != FoundStatus.DITEMUKAN -> ClaimResult.NotAllowed
@@ -48,10 +50,13 @@ object ClaimRules {
         if (it.claimId == approvedId) it.copy(status = ClaimStatus.DISETUJUI, rejectReason = null)
         else it.copy(
             status = ClaimStatus.DITOLAK,
-            attemptsUsed = (it.attemptsUsed - 1).coerceAtLeast(0),
+            attemptsUsed = refundAttempt(it.attemptsUsed),
             rejectReason = OTHER_APPROVED_REASON,
         )
     }
+
+    /** Mengembalikan satu jatah, untuk klaim yang batal bukan karena jawabannya salah. */
+    fun refundAttempt(attemptsUsed: Int): Int = (attemptsUsed - 1).coerceAtLeast(0)
 
     /** Penemu boleh membatalkan selama pemilik belum mengonfirmasi barang diterima. */
     fun canCancelHandover(isFinder: Boolean, status: ClaimStatus, ownerConfirmed: Boolean): Boolean =

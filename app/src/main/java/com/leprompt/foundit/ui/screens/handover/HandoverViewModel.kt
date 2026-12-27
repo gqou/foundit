@@ -1,5 +1,6 @@
 package com.leprompt.foundit.ui.screens.handover
 
+import com.leprompt.foundit.work.WorkScheduler
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -42,6 +43,7 @@ class HandoverViewModel(
     savedStateHandle: SavedStateHandle,
     private val claims: ClaimRepository,
     users: UserRepository,
+    private val scheduler: WorkScheduler,
 ) : ViewModel() {
 
     private val claimId: Long = requireNotNull(savedStateHandle.get<Long>(Screen.Handover.ARG_ID))
@@ -60,9 +62,11 @@ class HandoverViewModel(
 
     fun confirm() {
         val me = uiState.value.me ?: return
+        val claim = uiState.value.claim ?: return
         local.value = LocalState(confirming = true)
         viewModelScope.launch {
             val completed = runCatching { claims.confirmHandover(claimId, me.id) }.getOrDefault(false)
+            if (completed) scheduler.scheduleCloseReminder(claim.reportId, claim.claimantId)
             local.value = LocalState(justCompleted = completed)
         }
     }

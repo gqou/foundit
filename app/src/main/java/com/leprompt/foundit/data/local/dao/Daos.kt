@@ -1,5 +1,8 @@
 package com.leprompt.foundit.data.local.dao
 
+import com.leprompt.foundit.data.local.entity.NotificationEntity
+import com.leprompt.foundit.data.local.entity.PickupEntity
+import com.leprompt.foundit.data.model.NotificationType
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -20,7 +23,7 @@ import kotlinx.coroutines.flow.Flow
 
 private const val REPORT_SELECT = """
     SELECT r.id, r.userId, u.name AS ownerName, r.type, r.category, r.description, r.photoUri,
-           r.building, r.occurredAt, r.createdAt, r.status, r.isHidden, r.linkedReportId,
+           r.building, r.occurredAt, r.createdAt, r.status, r.isHidden, r.linkedReportId, r.storedAt,
            (SELECT group_concat(question, char(31)) FROM verification_questions
               WHERE reportId = r.id) AS questions
     FROM reports r JOIN users u ON u.id = r.userId
@@ -108,6 +111,23 @@ interface ReportDao {
            WHERE reportId = :reportId AND status = 'MENUNGGU'"""
     )
     suspend fun rejectPendingClaims(reportId: Long, reason: String, now: Long)
+
+    @Insert
+    suspend fun insertPickup(pickup: PickupEntity): Long
+
+    @Query("SELECT * FROM pickups WHERE reportId = :reportId")
+    fun observePickup(reportId: Long): Flow<PickupEntity?>
+
+    /** Catatan penyerahan dan status laporan disimpan sekaligus. */
+    @Transaction
+    suspend fun completePickup(pickup: PickupEntity, status: String) {
+        insertPickup(pickup)
+        updateStatus(pickup.reportId, status, pickup.pickedUpAt)
+    }
+
+    /** Retensi: hapus identitas pengambil yang diserahkan sebelum [before]. */
+    @Query("UPDATE pickups SET receiverName = NULL, receiverIdNumber = NULL WHERE pickedUpAt < :before")
+    suspend fun clearExpiredReceivers(before: Long): Int
 
     @Query("UPDATE reports SET isHidden = :hidden WHERE id = :id")
     suspend fun setHidden(id: Long, hidden: Boolean)
@@ -211,4 +231,31 @@ interface MessageDao {
            (SELECT claimId FROM handovers WHERE completedAt IS NOT NULL AND completedAt < :before)"""
     )
     suspend fun deleteForCompletedBefore(before: Long): Int
+}
+
+@Dao
+interface NotificationDao {
+    @Query("SELECT * FROM notifications WHERE userId = :userId ORDER BY createdAt DESC, id DESC")
+    fun observe(userId: Long): Flow<List<NotificationEntity>>
+
+    @Query("SELECT COUNT(*) FROM notifications WHERE userId = :userId AND isRead = 0")
+    fun observeUnreadCount(userId: Long): Flow<Int>
+
+    @Insert
+    suspend fun insert(notification: NotificationEntity): Long
+
+    @Query("SELECT COUNT(*) FROM notifications WHERE claimId = :claimId AND type = :type AND createdAt >= :since")
+    suspend fun countForClaim(claimId: Long, type: NotificationType, since: Long): Int
+
+    @Query("UPDATE notifications SET isRead = 1 WHERE id = :id")
+    suspend fun markRead(id: Long)
+
+    @Query("UPDATE notifications SET isRead = 1 WHERE userId = :userId AND reportId = :reportId AND isRead = 0")
+    suspend fun markReportRead(userId: Long, reportId: Long)
+
+    @Query("UPDATE notifications SET isRead = 1 WHERE userId = :userId AND isRead = 0")
+    suspend fun markAllRead(userId: Long)
+
+    @Query("DELETE FROM notifications WHERE createdAt < :before")
+    suspend fun deleteBefore(before: Long): Int
 }

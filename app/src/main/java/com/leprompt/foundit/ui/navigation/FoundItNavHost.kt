@@ -1,5 +1,6 @@
 package com.leprompt.foundit.ui.navigation
 
+import com.leprompt.foundit.ui.screens.notifications.NotificationsScreen
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -186,6 +187,7 @@ private fun FoundItNavHost(
                 viewModel = viewModel(factory = factory),
                 contentPadding = tabPadding,
                 onOpenReport = openReport,
+                onOpenNotifications = { navController.navigate(Screen.Notifications.route) },
                 onCreate = { type -> navController.navigate(Screen.CreateReport.createRoute(type)) },
             )
         }
@@ -261,6 +263,9 @@ private fun FoundItNavHost(
             deepLinks = listOf(navDeepLink { uriPattern = "${NotificationHelper.DEEP_LINK_BASE}/handover/{${Screen.Handover.ARG_ID}}" }),
         ) {
             HandoverScreen(viewModel = viewModel(factory = factory), onBack = back)
+        }
+        composable(Screen.Notifications.route) {
+            NotificationsScreen(viewModel = viewModel(factory = factory), onBack = back, onOpenReport = openReport, onHandover = openHandover)
         }
         composable(Screen.Moderation.route) {
             ModerationScreen(viewModel = viewModel(factory = factory), onBack = back, onOpenReport = openReport)

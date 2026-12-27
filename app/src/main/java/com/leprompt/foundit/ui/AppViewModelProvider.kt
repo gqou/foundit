@@ -1,5 +1,6 @@
 package com.leprompt.foundit.ui
 
+import com.leprompt.foundit.ui.screens.notifications.NotificationsViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.createSavedStateHandle
@@ -26,7 +27,7 @@ private val CreationExtras.container: AppContainer
 object AppViewModelProvider {
     val Factory: ViewModelProvider.Factory = viewModelFactory {
         initializer { AuthViewModel(container.userRepository, container.seeder) }
-        initializer { FeedViewModel(container.reportRepository, container.userRepository) }
+        initializer { FeedViewModel(container.reportRepository, container.userRepository, container.notificationRepository) }
         initializer {
             CreateReportViewModel(
                 createSavedStateHandle(), container.reportRepository, container.userRepository,
@@ -37,6 +38,7 @@ object AppViewModelProvider {
             ReportDetailViewModel(
                 createSavedStateHandle(), container.reportRepository,
                 container.claimRepository, container.userRepository,
+                container.notificationRepository, container.workScheduler,
             )
         }
         initializer {
@@ -50,8 +52,9 @@ object AppViewModelProvider {
             ChatViewModel(createSavedStateHandle(), container.chatRepository, container.claimRepository, container.userRepository)
         }
         initializer {
-            HandoverViewModel(createSavedStateHandle(), container.claimRepository, container.userRepository)
+            HandoverViewModel(createSavedStateHandle(), container.claimRepository, container.userRepository, container.workScheduler)
         }
+        initializer { NotificationsViewModel(container.notificationRepository, container.userRepository) }
         initializer { ProfileViewModel(container.userRepository) }
         initializer { ModerationViewModel(container.reportRepository, container.userRepository) }
     }

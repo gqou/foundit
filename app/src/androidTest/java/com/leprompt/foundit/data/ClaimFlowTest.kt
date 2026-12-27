@@ -1,5 +1,14 @@
 package com.leprompt.foundit.data
 
+import com.leprompt.foundit.data.repository.toModel
+import com.leprompt.foundit.data.model.CloseReason
+import com.leprompt.foundit.data.model.NotificationType
+import com.leprompt.foundit.data.model.PickupForm
+import com.leprompt.foundit.data.model.PickupResult
+import com.leprompt.foundit.data.model.UserRole
+import com.leprompt.foundit.data.repository.LocalNotificationRepository
+import com.leprompt.foundit.data.repository.NotificationDraft
+import org.junit.Assert.assertNull
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.leprompt.foundit.data.local.FoundItDatabase
@@ -33,17 +42,22 @@ class ClaimFlowTest {
     private var finder = 0L
     private var owner = 0L
     private var other = 0L
+    private var post = 0L
+    private val form = PickupForm("Pemilik", "21523001", "Pak Budi")
 
     @Before
     fun setUp() = runBlocking {
         db = Room.inMemoryDatabaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext, FoundItDatabase::class.java,
         ).build()
-        reports = LocalReportRepository(db.reportDao())
+        reports = LocalReportRepository(db.reportDao(), db.userDao())
         claims = LocalClaimRepository(db)
         finder = db.userDao().insert(UserEntity(name = "Penemu", email = "a@uii.ac.id"))
         owner = db.userDao().insert(UserEntity(name = "Pemilik", email = "b@uii.ac.id"))
         other = db.userDao().insert(UserEntity(name = "Lain", email = "c@uii.ac.id"))
+        post = db.userDao().insert(
+            UserEntity(name = "Pos", email = "p@uii.ac.id", role = UserRole.PETUGAS, postLocation = Building.POS_SATPAM.name)
+        )
     }
 
     @After
@@ -95,8 +109,76 @@ class ClaimFlowTest {
     fun menutupLaporanMenolakKlaimYangMenunggu() = runBlocking {
         val found = report(finder, ReportType.FOUND, Building.PARKIRAN)
         val claim = submit(found, owner)
-        reports.closeReport(found)
+        assertTrue(reports.closeReport(found, CloseReason.MOVED_TO_POST))
         assertEquals(ClaimStatus.DITOLAK, attempt(found, owner).status)
+        assertEquals(CloseReason.MOVED_TO_POST.claimMessage, attempt(found, owner).rejectReason)
         assertFalse(claims.approve(claim, finder))
+    }
+
+    @Test
+    fun pembatalanMengembalikanJatahPengajuan() = runBlocking {
+        val found = report(finder, ReportType.FOUND, Building.PARKIRAN)
+        repeat(2) { claims.reject(submit(found, owner), finder, "Tidak sesuai") }
+        val third = submit(found, owner)
+        assertTrue(claims.approve(third, finder))
+        assertFalse("serah terima berjalan harus dibatalkan dulu", reports.closeReport(found))
+        assertTrue(claims.cancelHandover(third, finder))
+        assertEquals(1, attempt(found, owner).attemptsLeft)
+        assertEquals(third, submit(found, owner))
+    }
+
+    @Test
+    fun laporanHilangLainTidakIkutTertutup() = runBlocking {
+        val unrelated = report(owner, ReportType.LOST, Building.MASJID)
+        val found = report(finder, ReportType.FOUND, Building.PARKIRAN)
+        val claim = submit(found, owner)
+        claims.approve(claim, finder)
+        claims.confirmHandover(claim, finder)
+        assertTrue(claims.confirmHandover(claim, owner))
+        assertEquals(LostStatus.DICARI, (reports.getReport(unrelated) as LostReport).status)
+    }
+
+    @Test
+    fun barangTitipanDiserahkanOlehPosnya() = runBlocking {
+        val stored = report(post, ReportType.FOUND, Building.PARKIRAN)
+        assertEquals(Building.POS_SATPAM, (reports.getReport(stored) as FoundReport).storedAt)
+        assertEquals(ClaimResult.NotAllowed, claims.submitClaim(stored, owner, listOf("x")))
+        assertEquals(PickupResult.NotAllowed, reports.handOverStored(stored, finder, form))
+        assertEquals(PickupResult.Incomplete, reports.handOverStored(stored, post, form.copy(receiverName = "")))
+        assertEquals(FoundStatus.DITEMUKAN, status(stored))
+
+        assertEquals(PickupResult.Success, reports.handOverStored(stored, post, form))
+        assertEquals(FoundStatus.DIKEMBALIKAN, status(stored))
+        assertEquals(PickupResult.AlreadyProcessed, reports.handOverStored(stored, post, form))
+
+        suspend fun seenBy(id: Long) = reports.observePickup(stored, db.userDao().getById(id)!!.toModel()).first()
+        assertEquals("Pemilik", seenBy(post)?.receiverName)
+        assertNull(seenBy(owner))
+
+        db.reportDao().clearExpiredReceivers(System.currentTimeMillis() + 1)
+        assertNull(seenBy(post)?.receiverIdNumber)
+        assertEquals("Pak Budi", seenBy(post)?.officerName)
+    }
+
+    @Test
+    fun akunPosTidakBisaMengklaim() = runBlocking {
+        val found = report(finder, ReportType.FOUND, Building.PARKIRAN)
+        assertEquals(ClaimResult.NotAllowed, claims.submitClaim(found, post, listOf("x")))
+    }
+
+    @Test
+    fun notifikasiTersimpanPerPenerima() = runBlocking {
+        val inbox = LocalNotificationRepository(db.notificationDao())
+        inbox.add(NotificationDraft(owner, NotificationType.MATCH, "A", "a", reportId = 1))
+        inbox.add(NotificationDraft(owner, NotificationType.CLAIM, "B", "b", reportId = 2, claimId = 9))
+        assertEquals(2, inbox.observeUnreadCount(owner).first())
+        assertEquals(0, inbox.observe(finder).first().size)
+
+        inbox.markReportRead(owner, 1)
+        assertEquals(1, inbox.observeUnreadCount(owner).first())
+        assertTrue(inbox.hasClaimNoticeSince(9, NotificationType.CLAIM, since = 0))
+        assertFalse(inbox.hasClaimNoticeSince(9, NotificationType.HANDOVER_REMINDER, since = 0))
+        inbox.markAllRead(owner)
+        assertEquals(0, inbox.observeUnreadCount(owner).first())
     }
 }
