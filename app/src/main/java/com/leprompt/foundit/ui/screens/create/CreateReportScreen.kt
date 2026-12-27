@@ -1,0 +1,479 @@
+package com.leprompt.foundit.ui.screens.create
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.RemoveCircle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.leprompt.foundit.FoundItApplication
+import com.leprompt.foundit.data.model.Building
+import com.leprompt.foundit.data.model.Category
+import com.leprompt.foundit.data.model.ReportType
+import com.leprompt.foundit.domain.toClock
+import com.leprompt.foundit.domain.toShortDate
+import com.leprompt.foundit.ui.components.FormTextField
+import com.leprompt.foundit.ui.components.GroupedRow
+import com.leprompt.foundit.ui.components.GroupedSection
+import com.leprompt.foundit.ui.components.NavBar
+import com.leprompt.foundit.ui.components.PrimaryButton
+import com.leprompt.foundit.ui.components.RowDivider
+import com.leprompt.foundit.ui.components.SegmentedControl
+import com.leprompt.foundit.ui.components.TintedButton
+import com.leprompt.foundit.ui.screens.feed.CategoryChip
+import com.leprompt.foundit.ui.theme.FoundIt
+import java.util.Calendar
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun CreateReportScreen(
+    viewModel: CreateReportViewModel,
+    onClose: () -> Unit,
+    onSaved: (Long) -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showBuildingSheet by rememberSaveable { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(state.savedReportId) {
+        state.savedReportId?.let { id ->
+            viewModel.onSavedHandled()
+            onSaved(id)
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            NavBar(
+                title = "Laporan Baru",
+                onBack = onClose,
+                isModal = true,
+            )
+        },
+    ) { inner ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            val answeredLost = state.answeredLost
+            if (answeredLost == null) {
+                SegmentedControl(
+                    options = listOf("Saya kehilangan", "Saya menemukan"),
+                    selectedIndex = state.type.ordinal,
+                    onSelect = { viewModel.onTypeChange(ReportType.entries[it]) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            } else {
+                GroupedSection(
+                    header = "Barang yang kamu temukan",
+                    footer = "Pemiliknya dikabari setelah laporan ini terkirim, walaupun lokasinya berbeda.",
+                ) {
+                    GroupedRow(title = answeredLost.title, subtitle = "Dilaporkan hilang oleh ${answeredLost.ownerName.substringBefore(" ")}")
+                }
+            }
+
+            PhotoSection(
+                photoUri = state.photoUri,
+                importing = state.isImportingPhoto,
+                onCamera = viewModel::onCameraPhoto,
+                onGallery = viewModel::onGalleryPhoto,
+                onRemove = viewModel::removePhoto,
+            )
+
+            GroupedSection(
+                header = "Barang",
+                footer = if (state.type == ReportType.FOUND) "Tulis ciri umum saja. Ciri khusus jangan ditulis di sini, karena itu yang ditanyakan ke pemilik."
+                else "Semakin jelas ciri-cirinya, semakin mudah dicocokkan.",
+            ) {
+                FormTextField(
+                    value = state.description,
+                    onValueChange = viewModel::onDescriptionChange,
+                    placeholder = if (state.type == ReportType.LOST) "Contoh: Dompet kulit cokelat. Hilang setelah kelas."
+                    else "Contoh: Dompet cokelat. Ditemukan di bangku lab.",
+                    singleLine = false,
+                    minLines = 3,
+                )
+            }
+
+            Column {
+                SectionLabel("Kategori")
+                FlowRow(
+                    Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Category.entries.forEach { c ->
+                        CategoryChip(c, selected = state.category == c, onClick = { viewModel.onCategoryChange(c) })
+                    }
+                }
+            }
+
+            GroupedSection(header = "Lokasi & waktu") {
+                GroupedRow(
+                    title = "Lokasi",
+                    icon = Icons.Rounded.LocationOn,
+                    value = state.building?.label ?: "Pilih",
+                    showChevron = true,
+                    onClick = { showBuildingSheet = true },
+                )
+                RowDivider(60.dp)
+                GroupedRow(
+                    title = "Tanggal",
+                    icon = Icons.Rounded.CalendarMonth,
+                    value = state.occurredAt.toShortDate(),
+                    showChevron = true,
+                    onClick = { showDatePicker = true },
+                )
+                RowDivider(60.dp)
+                GroupedRow(
+                    title = "Perkiraan jam",
+                    icon = Icons.Rounded.AccessTime,
+                    value = state.occurredAt.toClock(),
+                    showChevron = true,
+                    onClick = { showTimePicker = true },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = state.type == ReportType.FOUND,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                QuestionsSection(state, viewModel)
+            }
+
+            Column(Modifier.padding(horizontal = 16.dp).animateContentSize()) {
+                state.error?.let {
+                    Text(
+                        it, color = FoundIt.colors.danger, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
+                    )
+                }
+                PrimaryButton(
+                    text = "Kirim laporan",
+                    onClick = viewModel::submit,
+                    enabled = state.canSubmit,
+                    loading = state.isSaving,
+                )
+                if (state.missingFields.isNotEmpty()) {
+                    Text(
+                        "Belum diisi: ${state.missingFields.joinToString(", ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FoundIt.colors.secondaryLabel,
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showBuildingSheet) {
+        BuildingSheet(
+            selected = state.building,
+            onPick = { viewModel.onBuildingChange(it); showBuildingSheet = false },
+            onDismiss = { showBuildingSheet = false },
+        )
+    }
+
+    if (showDatePicker) {
+        val now = remember { System.currentTimeMillis() }
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = state.occurredAt,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= now
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { picked ->
+                        viewModel.onOccurredAtChange(mergeDate(state.occurredAt, picked))
+                    }
+                    showDatePicker = false
+                }) { Text("Selesai") }
+            },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Batal") } },
+        ) { DatePicker(state = pickerState, showModeToggle = false) }
+    }
+
+    if (showTimePicker) {
+        val cal = remember(state.occurredAt) { Calendar.getInstance().apply { timeInMillis = state.occurredAt } }
+        val timeState = rememberTimePickerState(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    cal.set(Calendar.HOUR_OF_DAY, timeState.hour)
+                    cal.set(Calendar.MINUTE, timeState.minute)
+                    viewModel.onOccurredAtChange(cal.timeInMillis)
+                    showTimePicker = false
+                }) { Text("Selesai") }
+            },
+            dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Batal") } },
+            text = { TimePicker(state = timeState) },
+        )
+    }
+}
+
+/** Gabungkan tanggal dari DatePicker (UTC) dengan jam yang sudah dipilih. */
+private fun mergeDate(current: Long, pickedUtc: Long): Long {
+    val utc = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = pickedUtc }
+    return Calendar.getInstance().apply {
+        timeInMillis = current
+        set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
+}
+
+@Composable
+private fun SectionLabel(text: String) = Text(
+    text,
+    style = MaterialTheme.typography.labelMedium,
+    color = FoundIt.colors.secondaryLabel,
+    modifier = Modifier.padding(start = 20.dp, bottom = 8.dp),
+)
+
+@Composable
+private fun PhotoSection(
+    photoUri: String?,
+    importing: Boolean,
+    onCamera: (String) -> Unit,
+    onGallery: (Uri) -> Unit,
+    onRemove: () -> Unit,
+) {
+    val context = LocalContext.current
+    val photoStore = remember { (context.applicationContext as FoundItApplication).container.photoStore }
+    var pendingCamera by rememberSaveable { mutableStateOf<String?>(null) }
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+
+    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val file = pendingCamera
+        if (ok && file != null) onCamera(Uri.fromFile(java.io.File(file)).toString())
+        else file?.let { java.io.File(it).delete() }
+        pendingCamera = null
+    }
+    fun launchCamera() {
+        val (file, uri) = photoStore.newCameraTarget()
+        pendingCamera = file.absolutePath
+        takePicture.launch(uri)
+    }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionDenied = !granted
+        if (granted) launchCamera()
+    }
+    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let(onGallery)
+    }
+
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 10f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                importing -> CircularProgressIndicator()
+                photoUri != null -> {
+                    AsyncImage(
+                        model = photoUri,
+                        contentDescription = "Foto barang yang dipilih",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    IconButton(
+                        onClick = onRemove,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                            .size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
+                    ) { Icon(Icons.Rounded.Close, contentDescription = "Hapus foto", tint = Color.White) }
+                }
+                else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = FoundIt.colors.secondaryLabel.copy(alpha = 0.5f), modifier = Modifier.size(40.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Text("Foto opsional", style = MaterialTheme.typography.bodyMedium, color = FoundIt.colors.secondaryLabel)
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TintedButton(
+                text = "Kamera", icon = Icons.Rounded.PhotoCamera, modifier = Modifier.weight(1f),
+                onClick = {
+                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                    if (granted) launchCamera() else cameraPermission.launch(Manifest.permission.CAMERA)
+                },
+            )
+            TintedButton(
+                text = "Galeri", icon = Icons.Rounded.PhotoLibrary, modifier = Modifier.weight(1f),
+                onClick = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            )
+        }
+        if (permissionDenied) {
+            Text(
+                "Izin kamera ditolak. Kamu tetap bisa memilih foto dari galeri.",
+                style = MaterialTheme.typography.bodySmall, color = FoundIt.colors.danger,
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(FoundIt.colors.warning.copy(alpha = 0.12f))
+                .padding(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(Icons.Rounded.PrivacyTip, contentDescription = null, tint = FoundIt.colors.warning, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "Jangan memotret ciri rahasia barang, atau nama, NIM, dan foto pada KTM/KTP.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuestionsSection(state: CreateReportUiState, vm: CreateReportViewModel) {
+    GroupedSection(
+        header = "Pertanyaan untuk pemilik",
+        footer = when {
+            state.questions.any { it.isNotBlank() } ->
+                "Kamu yang menilai jawabannya nanti, dengan mengecek barangnya langsung."
+            state.category == null -> "Boleh dikosongkan. Nanti dipakai pertanyaan bawaan sesuai kategori."
+            else -> "Kalau dikosongkan, yang dipakai: \"${state.category.defaultQuestion}\""
+        },
+    ) {
+        state.questions.forEachIndexed { index, q ->
+            if (index > 0) RowDivider()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FormTextField(
+                    value = q,
+                    onValueChange = { vm.onQuestionChange(index, it) },
+                    placeholder = if (index == 0) "Pertanyaan 1 (boleh dikosongkan)" else "Pertanyaan ${index + 1}, mis. \"Ada stiker apa?\"",
+                    modifier = Modifier.weight(1f),
+                )
+                if (state.questions.size > 1) {
+                    IconButton(onClick = { vm.removeQuestion(index) }) {
+                        Icon(Icons.Rounded.RemoveCircle, contentDescription = "Hapus pertanyaan ${index + 1}", tint = FoundIt.colors.danger)
+                    }
+                }
+            }
+        }
+        if (state.questions.size < CreateReportViewModel.MAX_QUESTIONS) {
+            RowDivider()
+            GroupedRow(
+                title = "Tambah pertanyaan",
+                titleColor = MaterialTheme.colorScheme.primary,
+                onClick = vm::addQuestion,
+                trailing = { Icon(Icons.Rounded.AddCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BuildingSheet(selected: Building?, onPick: (Building) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text("Pilih lokasi", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            Spacer(Modifier.height(8.dp))
+            GroupedSection {
+                Building.entries.forEachIndexed { i, b ->
+                    if (i > 0) RowDivider()
+                    GroupedRow(
+                        title = b.label,
+                        onClick = { onPick(b) },
+                        trailing = {
+                            if (b == selected) Icon(
+                                Icons.Rounded.Check, contentDescription = "Dipilih",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
+}

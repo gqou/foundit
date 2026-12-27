@@ -1,0 +1,161 @@
+package com.leprompt.foundit.ui.screens.create
+
+import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.leprompt.foundit.PhotoStore
+import com.leprompt.foundit.data.model.Building
+import com.leprompt.foundit.data.model.Category
+import com.leprompt.foundit.data.model.LostReport
+import com.leprompt.foundit.data.model.ReportDraft
+import com.leprompt.foundit.data.model.ReportType
+import com.leprompt.foundit.data.repository.ReportRepository
+import com.leprompt.foundit.data.repository.UserRepository
+import com.leprompt.foundit.ui.navigation.Screen
+import com.leprompt.foundit.work.WorkScheduler
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class CreateReportUiState(
+    val type: ReportType = ReportType.LOST,
+    val description: String = "",
+    val category: Category? = null,
+    val building: Building? = null,
+    val occurredAt: Long = System.currentTimeMillis(),
+    val photoUri: String? = null,
+    val isImportingPhoto: Boolean = false,
+    val questions: List<String> = listOf(""),
+    /** Laporan hilang yang sedang dijawab lewat "Saya menemukan barang ini". */
+    val answeredLost: LostReport? = null,
+    val isSaving: Boolean = false,
+    val error: String? = null,
+    val savedReportId: Long? = null,
+) {
+    /** Pertanyaan yang akan disimpan. Jika semuanya kosong, dipakai pertanyaan bawaan sesuai kategori. */
+    val resolvedQuestions: List<String>
+        get() = questions.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            .ifEmpty { listOfNotNull(category?.defaultQuestion) }
+
+    val missingFields: List<String>
+        get() = buildList {
+            if (description.isBlank()) add("nama barang")
+            if (category == null) add("kategori")
+            if (building == null) add("lokasi")
+        }
+    val canSubmit: Boolean get() = missingFields.isEmpty() && !isSaving && !isImportingPhoto
+}
+
+class CreateReportViewModel(
+    savedStateHandle: SavedStateHandle,
+    private val reports: ReportRepository,
+    private val users: UserRepository,
+    private val photoStore: PhotoStore,
+    private val scheduler: WorkScheduler,
+) : ViewModel() {
+
+    private val initialType = savedStateHandle.get<String>(Screen.CreateReport.ARG_TYPE)
+        ?.let { arg -> ReportType.entries.firstOrNull { it.name == arg } }
+        ?: ReportType.LOST
+
+    private val _uiState = MutableStateFlow(CreateReportUiState(type = initialType))
+    val uiState: StateFlow<CreateReportUiState> = _uiState.asStateFlow()
+
+    init {
+        savedStateHandle.get<Long>(Screen.CreateReport.ARG_LOST_ID)?.takeIf { it > 0 }?.let { lostId ->
+            viewModelScope.launch {
+                val lost = (reports.getReport(lostId) as? LostReport)?.takeIf { it.isActive } ?: return@launch
+                _uiState.update { it.copy(type = ReportType.FOUND, answeredLost = lost, category = it.category ?: lost.category) }
+            }
+        }
+    }
+
+    fun onTypeChange(type: ReportType) = _uiState.update { it.copy(type = type, error = null) }
+    fun onDescriptionChange(v: String) = _uiState.update { it.copy(description = v.take(280)) }
+    fun onCategoryChange(c: Category) = _uiState.update { it.copy(category = c) }
+    fun onBuildingChange(b: Building) = _uiState.update { it.copy(building = b) }
+    fun onOccurredAtChange(t: Long) = _uiState.update {
+        it.copy(occurredAt = t.coerceAtMost(System.currentTimeMillis()))
+    }
+
+    fun onQuestionChange(index: Int, input: String) = _uiState.update { s ->
+        s.copy(questions = s.questions.mapIndexed { i, q -> if (i == index) input else q })
+    }
+
+    fun addQuestion() = _uiState.update { s ->
+        if (s.questions.size >= MAX_QUESTIONS) s else s.copy(questions = s.questions + "")
+    }
+
+    fun removeQuestion(index: Int) = _uiState.update { s ->
+        if (s.questions.size <= 1) s else s.copy(questions = s.questions.filterIndexed { i, _ -> i != index })
+    }
+
+    /** Foto dari kamera sudah tertulis di folder internal. */
+    fun onCameraPhoto(fileUri: String) {
+        photoStore.delete(_uiState.value.photoUri)
+        _uiState.update { it.copy(photoUri = fileUri) }
+    }
+
+    /** Foto dari Photo Picker disalin dulu agar Uri tetap bisa dibaca nanti. */
+    fun onGalleryPhoto(uri: Uri) {
+        _uiState.update { it.copy(isImportingPhoto = true) }
+        viewModelScope.launch {
+            val stored = photoStore.importFrom(uri)
+            photoStore.delete(_uiState.value.photoUri)
+            _uiState.update {
+                it.copy(
+                    photoUri = stored ?: it.photoUri,
+                    isImportingPhoto = false,
+                    error = if (stored == null) "Foto tidak bisa dibuka." else null,
+                )
+            }
+        }
+    }
+
+    fun removePhoto() {
+        photoStore.delete(_uiState.value.photoUri)
+        _uiState.update { it.copy(photoUri = null) }
+    }
+
+    fun submit() {
+        val s = _uiState.value
+        if (!s.canSubmit) {
+            _uiState.update { it.copy(error = "Lengkapi ${s.missingFields.joinToString(", ")}.") }
+            return
+        }
+        _uiState.update { it.copy(isSaving = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val user = requireNotNull(users.currentUser.first()) { "Sesi berakhir" }
+                val draft = ReportDraft(
+                    userId = user.id,
+                    type = s.type,
+                    category = requireNotNull(s.category),
+                    building = requireNotNull(s.building),
+                    description = s.description,
+                    photoUri = s.photoUri,
+                    occurredAt = s.occurredAt,
+                    questions = if (s.type == ReportType.FOUND) {
+                        s.resolvedQuestions
+                    } else emptyList(),
+                    linkedReportId = s.answeredLost?.id,
+                )
+                val id = reports.createReport(draft)
+                scheduler.scheduleMatching(id)
+                _uiState.update { it.copy(isSaving = false, savedReportId = id) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isSaving = false, error = e.message ?: "Gagal menyimpan laporan.") }
+            }
+        }
+    }
+
+    fun onSavedHandled() = _uiState.update { it.copy(savedReportId = null) }
+
+    companion object {
+        const val MAX_QUESTIONS = 3
+    }
+}

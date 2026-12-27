@@ -1,0 +1,95 @@
+{
+  "users": [
+    { "name": "Rani Pratiwi", "email": "rani@students.uii.ac.id" },
+    { "name": "Bima Saputra", "email": "bima@students.uii.ac.id" },
+    { "name": "Dewi Lestari", "email": "dewi@students.uii.ac.id" },
+    { "name": "Admin Kampus", "email": "admin@uii.ac.id", "role": "ADMIN" }
+  ],
+  "reports": [
+    {
+      "ownerEmail": "bima@students.uii.ac.id",
+      "type": "FOUND",
+      "category": "DOMPET",
+      "building": "FTI",
+      "description": "Dompet kulit warna cokelat. Ditemukan di bangku depan Lab Komputer Terpadu lantai 3.",
+      "hoursAgo": 18,
+      "status": "DITEMUKAN",
+      "questions": [
+        "Ada gantungan atau stiker apa di dompet itu?",
+        "Bank apa kartu debit di dalamnya?"
+      ]
+    },
+    {
+      "ownerEmail": "rani@students.uii.ac.id",
+      "type": "LOST",
+      "category": "DOMPET",
+      "building": "FTI",
+      "description": "Dompet cokelat hilang. Terakhir dipakai setelah praktikum sore di FTI.",
+      "hoursAgo": 20,
+      "status": "DICARI"
+    },
+    {
+      "ownerEmail": "dewi@students.uii.ac.id",
+      "type": "FOUND",
+      "category": "ELEKTRONIK",
+      "building": "PERPUSTAKAAN",
+      "description": "Earphone nirkabel putih dengan case. Tertinggal di meja baca lantai 2.",
+      "hoursAgo": 5,
+      "status": "DITEMUKAN",
+      "questions": [
+        "Apa merek earphone tersebut?"
+      ]
+    },
+    {
+      "ownerEmail": "bima@students.uii.ac.id",
+      "type": "LOST",
+      "category": "KUNCI",
+      "building": "MASJID",
+      "description": "Kunci motor dengan gantungan bola basket oranye. Kemungkinan jatuh di area wudhu pria.",
+      "hoursAgo": 30,
+      "status": "DICARI"
+    },
+    {
+      "ownerEmail": "rani@students.uii.ac.id",
+      "type": "FOUND",
+      "category": "BOTOL",
+      "building": "GKU",
+      "description": "Tumbler stainless hijau tua. Ada di ruang 2.04 setelah kelas pagi.",
+      "hoursAgo": 50,
+      "status": "DITEMUKAN",
+      "questions": [
+        "Ada tulisan atau nama di bagian bawah tumbler?"
+      ]
+    },
+    {
+      "ownerEmail": "dewi@students.uii.ac.id",
+      "type": "LOST",
+      "category": "KARTU",
+      "building": "FBE",
+      "description": "KTM atas nama saya hilang, mungkin di kantin FBE.",
+      "hoursAgo": 72,
+      "status": "DICARI"
+    },
+    {
+      "ownerEmail": "bima@students.uii.ac.id",
+      "type": "FOUND",
+      "category": "PAKAIAN",
+      "building": "AUDITORIUM",
+      "description": "Jaket hoodie abu-abu ukuran L. Tertinggal di kursi baris tengah setelah seminar.",
+      "hoursAgo": 96,
+      "status": "DITEMUKAN",
+      "questions": [
+        "Apa yang ada di saku jaket?"
+      ]
+    },
+    {
+      "ownerEmail": "dewi@students.uii.ac.id",
+      "type": "LOST",
+      "category": "BUKU",
+      "building": "FMIPA",
+      "description": "Buku catatan biru berisi rangkuman Kalkulus II.",
+      "hoursAgo": 200,
+      "status": "DIKEMBALIKAN"
+    }
+  ]
+}
