@@ -132,12 +132,6 @@ interface ReportDao {
     @Query("UPDATE reports SET isHidden = :hidden WHERE id = :id")
     suspend fun setHidden(id: Long, hidden: Boolean)
 
-    @Query("DELETE FROM reports WHERE id = :id")
-    suspend fun delete(id: Long)
-
-    @Query("SELECT COUNT(*) FROM reports")
-    suspend fun count(): Int
-
     @Insert
     suspend fun insertFlag(flag: ModerationFlagEntity)
 

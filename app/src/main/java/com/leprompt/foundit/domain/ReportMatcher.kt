@@ -3,7 +3,6 @@ package com.leprompt.foundit.domain
 import com.leprompt.foundit.data.model.LostReport
 import com.leprompt.foundit.data.model.FoundReport
 import com.leprompt.foundit.data.model.Report
-import com.leprompt.foundit.data.model.ReportType
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
@@ -54,7 +53,4 @@ object ReportMatcher {
         }
         return candidates.filter { it.isActive && !it.isHidden }
     }
-
-    fun oppositeOf(type: ReportType) =
-        if (type == ReportType.LOST) ReportType.FOUND else ReportType.LOST
 }

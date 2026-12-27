@@ -54,9 +54,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.leprompt.foundit.data.model.Claim
 import com.leprompt.foundit.data.model.ClaimStatus
 import com.leprompt.foundit.data.model.FoundReport
 import com.leprompt.foundit.data.model.FoundStatus
@@ -94,7 +96,6 @@ fun ReportDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var menuOpen by remember { mutableStateOf(false) }
     var showFlagDialog by rememberSaveable { mutableStateOf(false) }
     var confirmClose by rememberSaveable { mutableStateOf(false) }
     var showPickup by rememberSaveable { mutableStateOf(false) }
@@ -113,25 +114,12 @@ fun ReportDetailScreen(
                 onBack = onBack,
                 actions = {
                     if (state.report != null && state.viewer != null) {
-                        Box {
-                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, contentDescription = "Opsi lainnya") }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                if (!state.isOwner) DropdownMenuItem(
-                                    text = { Text("Laporkan postingan") },
-                                    leadingIcon = { Icon(Icons.Rounded.Flag, null) },
-                                    onClick = { menuOpen = false; showFlagDialog = true },
-                                )
-                                if (state.isAdmin) DropdownMenuItem(
-                                    text = { Text(if (state.report?.isHidden == true) "Tampilkan postingan" else "Sembunyikan postingan") },
-                                    leadingIcon = { Icon(if (state.report?.isHidden == true) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, null) },
-                                    onClick = { menuOpen = false; viewModel.toggleHidden() },
-                                )
-                                if (state.isOwner && state.report?.isActive == true) DropdownMenuItem(
-                                    text = { Text("Tutup laporan", color = FoundIt.colors.danger) },
-                                    onClick = { menuOpen = false; confirmClose = true },
-                                )
-                            }
-                        }
+                        OptionsMenu(
+                            state,
+                            onFlag = { showFlagDialog = true },
+                            onToggleHidden = viewModel::toggleHidden,
+                            onClose = { confirmClose = true },
+                        )
                     }
                 },
             )
@@ -165,55 +153,17 @@ fun ReportDetailScreen(
 
                 state.pickup?.let { PickupSection(it) }
 
-                GroupedSection(header = "Detail") {
-                    GroupedRow("Kategori", icon = report.category.icon, value = report.category.label)
-                    RowDivider(60.dp)
-                    GroupedRow("Lokasi", icon = Icons.Rounded.Place, value = report.building.label)
-                    if (storedAt != null) {
-                        RowDivider(60.dp)
-                        GroupedRow("Dititipkan di", icon = Icons.Rounded.LocalPolice, value = storedAt.label)
-                    }
-                    RowDivider(60.dp)
-                    GroupedRow(
-                        if (report is FoundReport) "Ditemukan" else "Hilang sejak",
-                        icon = Icons.Rounded.AccessTime,
-                        subtitle = report.occurredAt.toFullDate(),
-                    )
-                    RowDivider(60.dp)
-                    GroupedRow(
-                        "Dilaporkan oleh", icon = Icons.Rounded.Person,
-                        value = when {
-                            state.isOwner -> "Kamu"
-                            storedAt != null -> report.ownerName
-                            else -> report.ownerName.substringBefore(" ")
-                        },
-                    )
-                }
+                InfoSection(report, isOwner = state.isOwner)
 
                 GroupedSection(header = "Deskripsi") {
                     Text(report.description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
                 }
 
                 if (state.isOwner && report is FoundReport && storedAt == null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionHeader("Klaim masuk")
-                        if (state.claims.isEmpty()) {
-                            Text(
-                                "Belum ada klaim. Kamu akan melihatnya di sini setelah seseorang menjawab pertanyaanmu.",
-                                style = MaterialTheme.typography.bodySmall, color = FoundIt.colors.secondaryLabel,
-                                modifier = Modifier.padding(horizontal = 32.dp),
-                            )
-                        }
-                        state.claims.forEach { claim ->
-                            ClaimCard(
-                                claim, asFinder = true, modifier = Modifier.padding(horizontal = 16.dp),
-                                onApprove = { viewModel.approve(claim.id) },
-                                onReject = { reason -> viewModel.reject(claim.id, reason) },
-                                onChat = { onChat(claim.id) },
-                                onHandover = { onHandover(claim.id) },
-                            )
-                        }
-                    }
+                    IncomingClaims(
+                        state.claims, onApprove = viewModel::approve, onReject = viewModel::reject,
+                        onChat = onChat, onHandover = onHandover,
+                    )
                 }
 
                 if (state.matches.isNotEmpty()) {
@@ -237,28 +187,7 @@ fun ReportDetailScreen(
     }
 
     if (showFlagDialog) {
-        var selected by rememberSaveable { mutableStateOf(FLAG_REASONS.first()) }
-        AlertDialog(
-            onDismissRequest = { showFlagDialog = false },
-            title = { Text("Laporkan postingan") },
-            text = {
-                Column {
-                    FLAG_REASONS.forEach { reason ->
-                        Row(
-                            Modifier.fillMaxWidth().selectable(selected == reason, role = Role.RadioButton) { selected = reason }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = selected == reason, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(reason)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showFlagDialog = false; viewModel.flag(selected) }) { Text("Kirim") } },
-            dismissButton = { TextButton(onClick = { showFlagDialog = false }) { Text("Batal") } },
-        )
+        FlagDialog(onSubmit = { showFlagDialog = false; viewModel.flag(it) }, onDismiss = { showFlagDialog = false })
     }
 
     if (showPickup) {
@@ -266,35 +195,146 @@ fun ReportDetailScreen(
     }
 
     if (confirmClose) {
-        val canMoveToPost = (state.report as? FoundReport)?.storedAt == null && state.report is FoundReport
-        var reason by rememberSaveable { mutableStateOf(CloseReason.OTHER) }
-        AlertDialog(
-            onDismissRequest = { confirmClose = false },
-            title = { Text("Tutup laporan?") },
-            text = {
-                Column {
-                    Text("Laporan tidak akan tampil lagi di feed aktif.")
-                    if (canMoveToPost) {
-                        Spacer(Modifier.height(12.dp))
-                        CloseReason.entries.forEach { r ->
-                            Row(
-                                Modifier.fillMaxWidth().selectable(reason == r, role = Role.RadioButton) { reason = r }
-                                    .padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(selected = reason == r, onClick = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(r.label)
-                            }
-                        }
+        CloseReportDialog(
+            canMoveToPost = (state.report as? FoundReport)?.let { it.storedAt == null } == true,
+            onSubmit = { confirmClose = false; viewModel.closeReport(it) },
+            onDismiss = { confirmClose = false },
+        )
+    }
+}
+
+@Composable
+private fun OptionsMenu(state: ReportDetailUiState, onFlag: () -> Unit, onToggleHidden: () -> Unit, onClose: () -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, contentDescription = "Opsi lainnya") }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            if (!state.isOwner) DropdownMenuItem(
+                text = { Text("Laporkan postingan") },
+                leadingIcon = { Icon(Icons.Rounded.Flag, null) },
+                onClick = { menuOpen = false; onFlag() },
+            )
+            if (state.isAdmin) DropdownMenuItem(
+                text = { Text(if (state.report?.isHidden == true) "Tampilkan postingan" else "Sembunyikan postingan") },
+                leadingIcon = { Icon(if (state.report?.isHidden == true) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, null) },
+                onClick = { menuOpen = false; onToggleHidden() },
+            )
+            if (state.isOwner && state.report?.isActive == true) DropdownMenuItem(
+                text = { Text("Tutup laporan", color = FoundIt.colors.danger) },
+                onClick = { menuOpen = false; onClose() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun InfoSection(report: Report, isOwner: Boolean) {
+    val storedAt = (report as? FoundReport)?.storedAt
+    GroupedSection(header = "Detail") {
+        GroupedRow("Kategori", icon = report.category.icon, value = report.category.label)
+        RowDivider(60.dp)
+        GroupedRow("Lokasi", icon = Icons.Rounded.Place, value = report.building.label)
+        if (storedAt != null) {
+            RowDivider(60.dp)
+            GroupedRow("Dititipkan di", icon = Icons.Rounded.LocalPolice, value = storedAt.label)
+        }
+        RowDivider(60.dp)
+        GroupedRow(
+            if (report is FoundReport) "Ditemukan" else "Hilang sejak",
+            icon = Icons.Rounded.AccessTime,
+            subtitle = report.occurredAt.toFullDate(),
+        )
+        RowDivider(60.dp)
+        GroupedRow(
+            "Dilaporkan oleh", icon = Icons.Rounded.Person,
+            value = when {
+                isOwner -> "Kamu"
+                storedAt != null -> report.ownerName
+                else -> report.ownerName.substringBefore(" ")
+            },
+        )
+    }
+}
+
+@Composable
+private fun IncomingClaims(
+    claims: List<Claim>,
+    onApprove: (Long) -> Unit,
+    onReject: (Long, String) -> Unit,
+    onChat: (Long) -> Unit,
+    onHandover: (Long) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionHeader("Klaim masuk")
+        if (claims.isEmpty()) {
+            Text(
+                "Belum ada klaim. Kamu akan melihatnya di sini setelah seseorang menjawab pertanyaanmu.",
+                style = MaterialTheme.typography.bodySmall, color = FoundIt.colors.secondaryLabel,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
+        }
+        claims.forEach { claim ->
+            ClaimCard(
+                claim, asFinder = true, modifier = Modifier.padding(horizontal = 16.dp),
+                onApprove = { onApprove(claim.id) },
+                onReject = { reason -> onReject(claim.id, reason) },
+                onChat = { onChat(claim.id) },
+                onHandover = { onHandover(claim.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FlagDialog(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
+    var selected by rememberSaveable { mutableStateOf(FLAG_REASONS.first()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Laporkan postingan") },
+        text = {
+            Column {
+                FLAG_REASONS.forEach { reason ->
+                    RadioRow(reason, selected = selected == reason, verticalPadding = 4.dp) { selected = reason }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSubmit(selected) }) { Text("Kirim") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
+}
+
+/** @param canMoveToPost barang masih disimpan penemu, jadi alasannya bisa karena dititipkan ke pos. */
+@Composable
+private fun CloseReportDialog(canMoveToPost: Boolean, onSubmit: (CloseReason) -> Unit, onDismiss: () -> Unit) {
+    var reason by rememberSaveable { mutableStateOf(CloseReason.OTHER) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Tutup laporan?") },
+        text = {
+            Column {
+                Text("Laporan tidak akan tampil lagi di feed aktif.")
+                if (canMoveToPost) {
+                    Spacer(Modifier.height(12.dp))
+                    CloseReason.entries.forEach { r ->
+                        RadioRow(r.label, selected = reason == r, verticalPadding = 12.dp) { reason = r }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { confirmClose = false; viewModel.closeReport(reason) }) { Text("Tutup", color = FoundIt.colors.danger) }
-            },
-            dismissButton = { TextButton(onClick = { confirmClose = false }) { Text("Batal") } },
-        )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSubmit(reason) }) { Text("Tutup", color = FoundIt.colors.danger) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
+}
+
+@Composable
+private fun RadioRow(label: String, selected: Boolean, verticalPadding: Dp, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(vertical = verticalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(8.dp))
+        Text(label)
     }
 }
 

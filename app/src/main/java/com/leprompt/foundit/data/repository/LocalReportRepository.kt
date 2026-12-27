@@ -148,8 +148,4 @@ class LocalReportRepository(
     override suspend fun dismissFlags(reportId: Long) = withContext(io) {
         dao.clearFlags(reportId)
     }
-
-    // Status helpers dipakai LocalClaimRepository.
-    internal suspend fun setFoundStatus(id: Long, status: FoundStatus, resolvedAt: Long? = null) =
-        withContext(io) { dao.updateStatus(id, status.name, resolvedAt) }
 }

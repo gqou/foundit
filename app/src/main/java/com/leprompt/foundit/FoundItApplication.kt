@@ -19,9 +19,6 @@ import com.leprompt.foundit.data.repository.ReportRepository
 import com.leprompt.foundit.data.repository.UserRepository
 import com.leprompt.foundit.work.NotificationHelper
 import com.leprompt.foundit.work.WorkScheduler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 /** Dependency injection manual: satu tempat untuk membuat repository dan sumber data. */
 class AppContainer(context: Context) {
@@ -41,8 +38,6 @@ class AppContainer(context: Context) {
 class FoundItApplication : Application() {
     lateinit var container: AppContainer
         private set
-
-    val appScope = CoroutineScope(SupervisorJob())
 
     override fun onCreate() {
         super.onCreate()

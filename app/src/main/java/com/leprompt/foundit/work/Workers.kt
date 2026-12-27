@@ -7,6 +7,7 @@ import com.leprompt.foundit.domain.MatchNotices
 import kotlinx.coroutines.flow.first
 import android.content.Context
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -128,28 +129,20 @@ class CleanupWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 class WorkScheduler(private val context: Context) {
     private val workManager get() = WorkManager.getInstance(context)
 
-    fun scheduleMatching(reportId: Long) {
-        val request = OneTimeWorkRequestBuilder<MatchingWorker>()
-            .setInputData(workDataOf(MatchingWorker.KEY_REPORT_ID to reportId))
-            .build()
-        workManager.enqueue(request)
-    }
+    fun scheduleMatching(reportId: Long) =
+        enqueueOnce<MatchingWorker>(workDataOf(MatchingWorker.KEY_REPORT_ID to reportId))
 
-    fun scheduleClaimNotice(claimId: Long) {
-        val request = OneTimeWorkRequestBuilder<ClaimNoticeWorker>()
-            .setInputData(workDataOf(ClaimNoticeWorker.KEY_CLAIM_ID to claimId))
-            .build()
-        workManager.enqueue(request)
-    }
+    fun scheduleClaimNotice(claimId: Long) =
+        enqueueOnce<ClaimNoticeWorker>(workDataOf(ClaimNoticeWorker.KEY_CLAIM_ID to claimId))
 
     /** @param ownerId penerima barang dari jalur klaim, atau `null` untuk barang titipan. */
-    fun scheduleCloseReminder(foundReportId: Long, ownerId: Long? = null) {
-        val request = OneTimeWorkRequestBuilder<CloseReminderWorker>()
-            .setInputData(
-                workDataOf(CloseReminderWorker.KEY_FOUND_ID to foundReportId, CloseReminderWorker.KEY_OWNER_ID to (ownerId ?: -1L))
-            )
-            .build()
-        workManager.enqueue(request)
+    fun scheduleCloseReminder(foundReportId: Long, ownerId: Long? = null) =
+        enqueueOnce<CloseReminderWorker>(
+            workDataOf(CloseReminderWorker.KEY_FOUND_ID to foundReportId, CloseReminderWorker.KEY_OWNER_ID to (ownerId ?: -1L))
+        )
+
+    private inline fun <reified W : CoroutineWorker> enqueueOnce(input: Data) {
+        workManager.enqueue(OneTimeWorkRequestBuilder<W>().setInputData(input).build())
     }
 
     fun schedulePeriodic() {

@@ -261,44 +261,54 @@ fun CreateReportScreen(
     }
 
     if (showDatePicker) {
-        val now = remember { System.currentTimeMillis() }
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = state.occurredAt,
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= now
-            },
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { picked ->
-                        viewModel.onOccurredAtChange(mergeDate(state.occurredAt, picked))
-                    }
-                    showDatePicker = false
-                }) { Text("Selesai") }
-            },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Batal") } },
-        ) { DatePicker(state = pickerState, showModeToggle = false) }
+        OccurredDateDialog(state.occurredAt, onPick = viewModel::onOccurredAtChange, onDismiss = { showDatePicker = false })
     }
 
     if (showTimePicker) {
-        val cal = remember(state.occurredAt) { Calendar.getInstance().apply { timeInMillis = state.occurredAt } }
-        val timeState = rememberTimePickerState(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), is24Hour = true)
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    cal.set(Calendar.HOUR_OF_DAY, timeState.hour)
-                    cal.set(Calendar.MINUTE, timeState.minute)
-                    viewModel.onOccurredAtChange(cal.timeInMillis)
-                    showTimePicker = false
-                }) { Text("Selesai") }
-            },
-            dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Batal") } },
-            text = { TimePicker(state = timeState) },
-        )
+        OccurredTimeDialog(state.occurredAt, onPick = viewModel::onOccurredAtChange, onDismiss = { showTimePicker = false })
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OccurredDateDialog(occurredAt: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+    val now = remember { System.currentTimeMillis() }
+    val pickerState = rememberDatePickerState(
+        initialSelectedDateMillis = occurredAt,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= now
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                pickerState.selectedDateMillis?.let { picked -> onPick(mergeDate(occurredAt, picked)) }
+                onDismiss()
+            }) { Text("Selesai") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    ) { DatePicker(state = pickerState, showModeToggle = false) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OccurredTimeDialog(occurredAt: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+    val cal = remember(occurredAt) { Calendar.getInstance().apply { timeInMillis = occurredAt } }
+    val timeState = rememberTimePickerState(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                cal.set(Calendar.HOUR_OF_DAY, timeState.hour)
+                cal.set(Calendar.MINUTE, timeState.minute)
+                onPick(cal.timeInMillis)
+                onDismiss()
+            }) { Text("Selesai") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        text = { TimePicker(state = timeState) },
+    )
 }
 
 /** Gabungkan tanggal dari DatePicker (UTC) dengan jam yang sudah dipilih. */
