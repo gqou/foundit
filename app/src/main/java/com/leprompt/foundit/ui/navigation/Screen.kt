@@ -10,11 +10,13 @@ sealed class Screen(val route: String) {
     data object Notifications : Screen("notifications")
     data object Moderation : Screen("admin/moderation")
 
-    data object CreateReport : Screen("report/create?type={type}&lostId={lostId}") {
+    data object CreateReport : Screen("report/create?type={type}&lostId={lostId}&editId={editId}") {
         const val ARG_TYPE = "type"
         const val ARG_LOST_ID = "lostId"
+        const val ARG_EDIT_ID = "editId"
         fun createRoute(type: ReportType) = "report/create?type=${type.name}"
         fun answerRoute(lostId: Long) = "report/create?type=${ReportType.FOUND.name}&lostId=$lostId"
+        fun editRoute(id: Long) = "report/create?editId=$id"
     }
 
     data object ReportDetail : Screen("report/{reportId}") {

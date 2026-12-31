@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.RemoveCircle
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -85,6 +86,7 @@ import com.leprompt.foundit.data.model.ReportDraft
 import com.leprompt.foundit.data.model.ReportType
 import com.leprompt.foundit.domain.toClock
 import com.leprompt.foundit.domain.toShortDate
+import com.leprompt.foundit.ui.components.EmptyState
 import com.leprompt.foundit.ui.components.FormTextField
 import com.leprompt.foundit.ui.components.GroupedRow
 import com.leprompt.foundit.ui.components.GroupedSection
@@ -120,13 +122,20 @@ fun CreateReportScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             NavBar(
-                title = "Laporan Baru",
+                title = if (state.isEditing) "Edit Laporan" else "Laporan Baru",
                 onBack = onClose,
                 isModal = true,
             )
         },
     ) { inner ->
-        Column(
+        if (state.isLoading) Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        else if (state.isUnavailable) EmptyState(
+            icon = Icons.Rounded.SearchOff,
+            title = "Laporan tidak tersedia",
+            message = "Laporan ini mungkin sudah dihapus.",
+            modifier = Modifier.padding(inner),
+        )
+        else Column(
             Modifier
                 .fillMaxSize()
                 .padding(inner)
@@ -141,7 +150,7 @@ fun CreateReportScreen(
                     GroupedRow(title = "Dititipkan di", icon = Icons.Rounded.LocalPolice, value = post.label)
                 }
             }
-            if (answeredLost == null && state.storedAt == null) {
+            if (answeredLost == null && state.storedAt == null && !state.isEditing) {
                 SegmentedControl(
                     options = listOf("Saya kehilangan", "Saya menemukan"),
                     selectedIndex = state.type.ordinal,
@@ -236,7 +245,7 @@ fun CreateReportScreen(
                     )
                 }
                 PrimaryButton(
-                    text = "Kirim laporan",
+                    text = if (state.isEditing) "Simpan perubahan" else "Kirim laporan",
                     onClick = viewModel::submit,
                     enabled = state.canSubmit,
                     loading = state.isSaving,

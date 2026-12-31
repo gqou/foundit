@@ -105,6 +105,37 @@ interface ReportDao {
         return id
     }
 
+    @Query("SELECT COUNT(*) FROM claims WHERE reportId = :reportId")
+    suspend fun countClaims(reportId: Long): Int
+
+    @Query(
+        """UPDATE reports SET category = :category, description = :description, building = :building,
+           occurredAt = :occurredAt WHERE id = :id"""
+    )
+    suspend fun updateFields(id: Long, category: String, description: String, building: String, occurredAt: Long)
+
+    @Query("DELETE FROM verification_questions WHERE reportId = :reportId")
+    suspend fun deleteQuestions(reportId: Long)
+
+    @Query("DELETE FROM report_photos WHERE reportId = :reportId")
+    suspend fun deletePhotos(reportId: Long)
+
+    @Transaction
+    suspend fun updateWithDetails(
+        id: Long, category: String, description: String, building: String, occurredAt: Long,
+        questions: List<String>, photoUris: List<String>,
+        canEdit: (ReportWithOwner, claimCount: Int) -> Boolean,
+    ): Boolean {
+        val current = getById(id) ?: return false
+        if (!canEdit(current, countClaims(id))) return false
+        updateFields(id, category, description, building, occurredAt)
+        deleteQuestions(id)
+        insertQuestions(questions.map { VerificationQuestionEntity(reportId = id, question = it) })
+        deletePhotos(id)
+        insertPhotos(photoUris.map { ReportPhotoEntity(reportId = id, uri = it) })
+        return true
+    }
+
     @Query("UPDATE reports SET status = :status, resolvedAt = :resolvedAt WHERE id = :id")
     suspend fun updateStatus(id: Long, status: String, resolvedAt: Long? = null)
 
@@ -156,6 +187,9 @@ interface ReportDao {
 
     @Query("DELETE FROM report_photos WHERE reportId IN (SELECT id FROM reports WHERE resolvedAt < :before)")
     suspend fun clearExpiredPhotos(before: Long): Int
+
+    @Query("SELECT uri FROM report_photos")
+    suspend fun allPhotos(): List<String>
 }
 
 @Dao
@@ -242,6 +276,9 @@ interface NotificationDao {
 
     @Query("SELECT COUNT(*) FROM notifications WHERE claimId = :claimId AND type = :type AND createdAt >= :since")
     suspend fun countForClaim(claimId: Long, type: NotificationType, since: Long): Int
+
+    @Query("SELECT COUNT(*) FROM notifications WHERE userId = :userId AND reportId = :reportId AND type = :type")
+    suspend fun countForReport(userId: Long, reportId: Long, type: NotificationType): Int
 
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id")
     suspend fun markRead(id: Long)

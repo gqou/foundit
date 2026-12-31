@@ -6,6 +6,7 @@ import com.leprompt.foundit.data.model.Pickup
 import com.leprompt.foundit.data.model.PickupForm
 import com.leprompt.foundit.data.model.PickupResult
 import com.leprompt.foundit.data.repository.NotificationRepository
+import com.leprompt.foundit.domain.EditRules
 import com.leprompt.foundit.work.WorkScheduler
 import kotlinx.coroutines.flow.first
 import androidx.lifecycle.SavedStateHandle
@@ -50,6 +51,7 @@ data class ReportDetailUiState(
     val canSubmitClaim: Boolean
         get() = (report as? FoundReport)?.isClaimable == true && !isOwner && viewer?.canClaim == true &&
             (myAttempt == null || (myAttempt.status == ClaimStatus.DITOLAK && myAttempt.attemptsLeft > 0))
+    val canEdit: Boolean get() = report != null && EditRules.canEdit(report, viewer?.id, claims.size)
     val canAnswerLost: Boolean
         get() = report is LostReport && report.isActive && viewer != null && !isOwner && !isAdmin
 }

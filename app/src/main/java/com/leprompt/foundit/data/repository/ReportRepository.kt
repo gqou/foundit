@@ -16,6 +16,7 @@ interface ReportRepository {
     fun observeReportsByUser(userId: Long): Flow<List<Report>>
     suspend fun getReport(id: Long): Report?
     suspend fun createReport(draft: ReportDraft): Long
+    suspend fun updateReport(id: Long, draft: ReportDraft): Boolean
     suspend fun findMatches(reportId: Long): List<Report>
     suspend fun closeReport(id: Long, reason: CloseReason = CloseReason.OTHER): Boolean
     suspend fun handOverStored(reportId: Long, officerId: Long, form: PickupForm): PickupResult

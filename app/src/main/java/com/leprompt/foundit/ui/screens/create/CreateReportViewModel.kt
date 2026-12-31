@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.leprompt.foundit.PhotoStore
 import com.leprompt.foundit.data.model.Building
 import com.leprompt.foundit.data.model.Category
+import com.leprompt.foundit.data.model.FoundReport
 import com.leprompt.foundit.data.model.LostReport
 import com.leprompt.foundit.data.model.ReportDraft
 import com.leprompt.foundit.data.model.ReportType
@@ -32,6 +33,9 @@ data class CreateReportUiState(
     val questions: List<String> = listOf(""),
     val answeredLost: LostReport? = null,
     val storedAt: Building? = null,
+    val isEditing: Boolean = false,
+    val isLoading: Boolean = false,
+    val isUnavailable: Boolean = false,
     val isSaving: Boolean = false,
     val error: String? = null,
     val savedReportId: Long? = null,
@@ -62,10 +66,41 @@ class CreateReportViewModel(
         ?.let { arg -> ReportType.entries.firstOrNull { it.name == arg } }
         ?: ReportType.LOST
 
-    private val _uiState = MutableStateFlow(CreateReportUiState(type = initialType))
+    private val editId = savedStateHandle.get<Long>(Screen.CreateReport.ARG_EDIT_ID)?.takeIf { it > 0 }
+    private var savedPhotos: List<String> = emptyList()
+
+    private val _uiState = MutableStateFlow(
+        CreateReportUiState(type = initialType, isEditing = editId != null, isLoading = editId != null)
+    )
     val uiState: StateFlow<CreateReportUiState> = _uiState.asStateFlow()
 
     init {
+        if (editId != null) loadForEdit(editId) else prepareNew(savedStateHandle)
+    }
+
+    private fun loadForEdit(id: Long) {
+        viewModelScope.launch {
+            val userId = users.currentUser.first()?.id
+            val report = reports.getReport(id)?.takeIf { it.isOwnedBy(userId) }
+            if (report == null) {
+                _uiState.update { it.copy(isLoading = false, isUnavailable = true) }
+                return@launch
+            }
+            savedPhotos = report.photoUris
+            val found = report as? FoundReport
+            // Pertanyaan bawaan dikosongkan agar ikut menyesuaikan kalau kategorinya diganti.
+            val questions = found?.questions.orEmpty().takeIf { it != listOf(report.category.defaultQuestion) }.orEmpty()
+            _uiState.update {
+                it.copy(
+                    type = report.type, description = report.description, category = report.category,
+                    building = report.building, occurredAt = report.occurredAt, photoUris = report.photoUris,
+                    questions = questions.ifEmpty { listOf("") }, storedAt = found?.storedAt, isLoading = false,
+                )
+            }
+        }
+    }
+
+    private fun prepareNew(savedStateHandle: SavedStateHandle) {
         viewModelScope.launch {
             val post = users.currentUser.first()?.postLocation ?: return@launch
             _uiState.update { it.copy(type = ReportType.FOUND, storedAt = post) }
@@ -79,7 +114,7 @@ class CreateReportViewModel(
     }
 
     fun onTypeChange(type: ReportType) = _uiState.update {
-        if (it.storedAt != null) it else it.copy(type = type, error = null)
+        if (it.storedAt != null || it.isEditing) it else it.copy(type = type, error = null)
     }
     fun onDescriptionChange(v: String) = _uiState.update { it.copy(description = v.take(280)) }
     fun onCategoryChange(c: Category) = _uiState.update { it.copy(category = c) }
@@ -126,7 +161,8 @@ class CreateReportViewModel(
     }
 
     fun removePhoto(uri: String) {
-        photoStore.delete(uri)
+        // Foto yang sudah tersimpan baru dihapus setelah perubahan disimpan, supaya edit bisa dibatalkan.
+        if (uri !in savedPhotos) photoStore.delete(uri)
         _uiState.update { it.copy(photoUris = it.photoUris - uri) }
     }
 
@@ -154,8 +190,12 @@ class CreateReportViewModel(
                     } else emptyList(),
                     linkedReportId = s.answeredLost?.id,
                 )
-                val id = reports.createReport(draft)
-                scheduler.scheduleMatching(id)
+                val id = if (editId == null) reports.createReport(draft) else {
+                    check(reports.updateReport(editId, draft)) { "Laporan tidak bisa diubah lagi karena sudah ada klaim atau sudah ditutup." }
+                    (savedPhotos - s.photoUris.toSet()).forEach(photoStore::delete)
+                    editId
+                }
+                scheduler.scheduleMatching(id, isUpdate = editId != null)
                 _uiState.update { it.copy(isSaving = false, savedReportId = id) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isSaving = false, error = e.message ?: "Gagal menyimpan laporan.") }

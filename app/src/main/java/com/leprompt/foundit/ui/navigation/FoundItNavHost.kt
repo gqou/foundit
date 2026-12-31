@@ -217,13 +217,19 @@ private fun FoundItNavHost(
                     type = NavType.LongType
                     defaultValue = -1L
                 },
+                navArgument(Screen.CreateReport.ARG_EDIT_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                },
             ),
-        ) {
+        ) { entry ->
+            val isEditing = (entry.arguments?.getLong(Screen.CreateReport.ARG_EDIT_ID) ?: -1L) > 0
             CreateReportScreen(
                 viewModel = viewModel(factory = factory),
                 onClose = back,
                 onSaved = { id ->
-                    navController.navigate(Screen.ReportDetail.createRoute(id)) {
+                    if (isEditing) back()
+                    else navController.navigate(Screen.ReportDetail.createRoute(id)) {
                         popUpTo(Screen.CreateReport.route) { inclusive = true }
                     }
                 },
@@ -239,6 +245,7 @@ private fun FoundItNavHost(
                 onBack = back,
                 onClaim = { navController.navigate(Screen.Claim.createRoute(it)) },
                 onFound = { navController.navigate(Screen.CreateReport.answerRoute(it)) },
+                onEdit = { navController.navigate(Screen.CreateReport.editRoute(it)) },
                 onOpenReport = openReport,
                 onChat = openChat,
                 onHandover = openHandover,

@@ -5,6 +5,7 @@ import com.leprompt.foundit.data.model.Pickup
 import com.leprompt.foundit.data.model.PickupForm
 import com.leprompt.foundit.data.model.PickupResult
 import com.leprompt.foundit.data.model.User
+import com.leprompt.foundit.domain.EditRules
 import com.leprompt.foundit.domain.PickupRules
 import com.leprompt.foundit.data.model.Building
 import com.leprompt.foundit.data.model.Category
@@ -60,6 +61,24 @@ class FakeReportRepository(
         }
         reports.update { it + report }
         return id
+    }
+
+    override suspend fun updateReport(id: Long, draft: ReportDraft): Boolean {
+        val old = getReport(id) ?: return false
+        if (old.type != draft.type || !EditRules.canEdit(old, draft.userId, claimCount = 0)) return false
+        val updated = when (old) {
+            is LostReport -> LostReport(
+                id, old.userId, old.ownerName, draft.category, draft.building, draft.description, draft.photoUris,
+                draft.occurredAt, old.createdAt, old.isHidden, old.status, old.linkedReportId,
+            )
+            is FoundReport -> FoundReport(
+                id, old.userId, old.ownerName, draft.category, draft.building, draft.description, draft.photoUris,
+                draft.occurredAt, old.createdAt, old.isHidden, old.status, draft.questions, old.linkedReportId, old.storedAt,
+            )
+            else -> return false
+        }
+        reports.update { list -> list.map { if (it.id == id) updated else it } }
+        return true
     }
 
     override suspend fun findMatches(reportId: Long): List<Report> {

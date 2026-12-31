@@ -28,7 +28,10 @@ class MatchingWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val container = applicationContext.container
         val report = container.reportRepository.getReport(reportId) ?: return Result.success()
         val matches = container.reportRepository.findMatches(reportId)
-        MatchNotices.plan(report, matches).forEach { notice ->
+        val isUpdate = inputData.getBoolean(KEY_IS_UPDATE, false)
+        MatchNotices.plan(report, matches).filterNot {
+            isUpdate && container.notificationRepository.hasMatchNotice(it.recipientId, it.foundReportId)
+        }.forEach { notice ->
             container.notifier.send(
                 NotificationDraft(notice.recipientId, NotificationType.MATCH, notice.title, notice.body, notice.foundReportId)
             )
@@ -38,6 +41,7 @@ class MatchingWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     companion object {
         const val KEY_REPORT_ID = "report_id"
+        const val KEY_IS_UPDATE = "is_update"
     }
 }
 
@@ -115,6 +119,10 @@ class CleanupWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             path.removePrefix("file://").let(::File).takeIf { it.exists() }?.delete()
         }
         db.reportDao().clearExpiredPhotos(before)
+        // Foto dari formulir yang ditutup tanpa dikirim. Diberi jeda sehari agar formulir yang masih terbuka aman.
+        applicationContext.container.photoStore.deleteUnused(
+            db.reportDao().allPhotos(), before = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1),
+        )
         db.reportDao().clearExpiredReceivers(before)
         db.notificationDao().deleteBefore(before)
         Result.success()
@@ -124,8 +132,10 @@ class CleanupWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 class WorkScheduler(private val context: Context) {
     private val workManager get() = WorkManager.getInstance(context)
 
-    fun scheduleMatching(reportId: Long) =
-        enqueueOnce<MatchingWorker>(workDataOf(MatchingWorker.KEY_REPORT_ID to reportId))
+    fun scheduleMatching(reportId: Long, isUpdate: Boolean = false) =
+        enqueueOnce<MatchingWorker>(
+            workDataOf(MatchingWorker.KEY_REPORT_ID to reportId, MatchingWorker.KEY_IS_UPDATE to isUpdate)
+        )
 
     fun scheduleClaimNotice(claimId: Long) =
         enqueueOnce<ClaimNoticeWorker>(workDataOf(ClaimNoticeWorker.KEY_CLAIM_ID to claimId))

@@ -7,6 +7,7 @@ import com.leprompt.foundit.data.model.Pickup
 import com.leprompt.foundit.data.model.PickupForm
 import com.leprompt.foundit.data.model.PickupResult
 import com.leprompt.foundit.data.model.User
+import com.leprompt.foundit.domain.EditRules
 import com.leprompt.foundit.domain.PickupRules
 import com.leprompt.foundit.data.local.dao.ReportDao
 import com.leprompt.foundit.data.local.entity.ModerationFlagEntity
@@ -48,9 +49,7 @@ class LocalReportRepository(
     }
 
     override suspend fun createReport(draft: ReportDraft): Long = withContext(io) {
-        require(draft.type == ReportType.LOST || draft.questions.any { it.isNotBlank() }) {
-            "Laporan temuan wajib punya minimal satu pertanyaan"
-        }
+        val questions = draft.cleanQuestions()
         val author = userDao.getById(draft.userId)?.toModel()
         val now = System.currentTimeMillis()
         val entity = ReportEntity(
@@ -68,10 +67,20 @@ class LocalReportRepository(
             linkedReportId = draft.linkedReportId,
             storedAt = author?.postLocation?.name.takeIf { draft.type == ReportType.FOUND },
         )
-        val cleanQuestions = draft.questions
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-        dao.insertWithDetails(entity, cleanQuestions, draft.photoUris)
+        dao.insertWithDetails(entity, questions, draft.photoUris)
+    }
+
+    override suspend fun updateReport(id: Long, draft: ReportDraft): Boolean = withContext(io) {
+        dao.updateWithDetails(
+            id, draft.category.name, draft.description.trim(), draft.building.name, draft.occurredAt,
+            draft.cleanQuestions(), draft.photoUris,
+        ) { row, claimCount -> row.type == draft.type && EditRules.canEdit(row.toModel(), draft.userId, claimCount) }
+    }
+
+    private fun ReportDraft.cleanQuestions(): List<String> {
+        val clean = questions.map { it.trim() }.filter { it.isNotEmpty() }
+        require(type == ReportType.LOST || clean.isNotEmpty()) { "Laporan temuan wajib punya minimal satu pertanyaan" }
+        return clean
     }
 
     override suspend fun findMatches(reportId: Long): List<Report> = withContext(io) {

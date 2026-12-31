@@ -27,6 +27,13 @@ class PhotoStore(private val context: Context) {
         }.getOrNull()
     }
 
+    fun deleteUnused(usedUris: List<String>, before: Long) {
+        val usedNames = usedUris.map { it.substringAfterLast('/') }.toSet()
+        dir.listFiles().orEmpty()
+            .filter { it.name !in usedNames && it.lastModified() < before }
+            .forEach { it.delete() }
+    }
+
     fun delete(uri: String?) {
         uri?.let { Uri.parse(it).path }?.let(::File)?.takeIf { it.exists() && it.startsWith(dir) }?.delete()
     }

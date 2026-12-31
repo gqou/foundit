@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -103,6 +105,7 @@ fun ReportDetailScreen(
     onBack: () -> Unit,
     onClaim: (Long) -> Unit,
     onFound: (Long) -> Unit,
+    onEdit: (Long) -> Unit,
     onOpenReport: (Long) -> Unit,
     onChat: (Long) -> Unit,
     onHandover: (Long) -> Unit,
@@ -137,6 +140,7 @@ fun ReportDetailScreen(
                     if (state.report != null && state.viewer != null) {
                         OptionsMenu(
                             state,
+                            onEdit = { onEdit(viewModel.reportId) },
                             onFlag = { showFlagDialog = true },
                             onToggleHidden = viewModel::toggleHidden,
                             onClose = { confirmClose = true },
@@ -218,11 +222,22 @@ fun ReportDetailScreen(
 }
 
 @Composable
-private fun OptionsMenu(state: ReportDetailUiState, onFlag: () -> Unit, onToggleHidden: () -> Unit, onClose: () -> Unit) {
+private fun OptionsMenu(
+    state: ReportDetailUiState,
+    onEdit: () -> Unit,
+    onFlag: () -> Unit,
+    onToggleHidden: () -> Unit,
+    onClose: () -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, contentDescription = "Opsi lainnya") }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            if (state.canEdit) DropdownMenuItem(
+                text = { Text("Edit laporan") },
+                leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                onClick = { menuOpen = false; onEdit() },
+            )
             if (!state.isOwner) DropdownMenuItem(
                 text = { Text("Laporkan postingan") },
                 leadingIcon = { Icon(Icons.Rounded.Flag, null) },
@@ -235,6 +250,7 @@ private fun OptionsMenu(state: ReportDetailUiState, onFlag: () -> Unit, onToggle
             )
             if (state.isOwner && state.report?.isActive == true) DropdownMenuItem(
                 text = { Text("Tutup laporan", color = FoundIt.colors.danger) },
+                leadingIcon = { Icon(Icons.Rounded.Close, null, tint = FoundIt.colors.danger) },
                 onClick = { menuOpen = false; onClose() },
             )
         }

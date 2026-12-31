@@ -180,4 +180,38 @@ class ClaimFlowTest {
         inbox.markAllRead(owner)
         assertEquals(0, inbox.observeUnreadCount(owner).first())
     }
+
+    @Test
+    fun editLaporanTerkunciSetelahAdaKlaim() = runBlocking {
+        val lost = report(owner, ReportType.LOST, Building.MASJID)
+        val found = report(finder, ReportType.FOUND, Building.PARKIRAN, linked = lost)
+        val edit = ReportDraft(finder, ReportType.FOUND, Category.TAS, Building.FBE, " Tas biru ", listOf("b", "a"), 7L, listOf("Isinya?", " "))
+
+        assertFalse("bukan pemilik", reports.updateReport(found, edit.copy(userId = owner)))
+        assertTrue(reports.updateReport(found, edit))
+        val updated = reports.getReport(found) as FoundReport
+        assertEquals("Tas biru", updated.description)
+        assertEquals(Category.TAS, updated.category)
+        assertEquals(Building.FBE, updated.building)
+        assertEquals(7L, updated.occurredAt)
+        assertEquals(listOf("b", "a"), updated.photoUris)
+        assertEquals(listOf("Isinya?"), updated.questions)
+        assertEquals(lost, updated.linkedReportId)
+
+        claims.reject(submit(found, owner), finder, "Tidak sesuai")
+        assertFalse("sudah pernah diklaim", reports.updateReport(found, edit.copy(description = "Lain")))
+        assertEquals("Tas biru", reports.getReport(found)?.description)
+
+        reports.closeReport(lost)
+        assertFalse("sudah ditutup", reports.updateReport(lost, edit.copy(userId = owner, type = ReportType.LOST)))
+    }
+
+    @Test
+    fun kabarKecocokanDikenaliPerPenerima() = runBlocking {
+        val inbox = LocalNotificationRepository(db.notificationDao())
+        inbox.add(NotificationDraft(owner, NotificationType.MATCH, "A", "a", reportId = 1))
+        assertTrue(inbox.hasMatchNotice(owner, 1))
+        assertFalse(inbox.hasMatchNotice(owner, 2))
+        assertFalse(inbox.hasMatchNotice(finder, 1))
+    }
 }

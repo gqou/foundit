@@ -1,9 +1,11 @@
 package com.leprompt.foundit.data
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import com.leprompt.foundit.PhotoStore
 import com.leprompt.foundit.data.local.FoundItDatabase
 import com.leprompt.foundit.data.local.MIGRATION_3_4
 import com.leprompt.foundit.data.local.entity.UserEntity
@@ -13,6 +15,7 @@ import com.leprompt.foundit.data.model.LostStatus
 import com.leprompt.foundit.data.model.ReportDraft
 import com.leprompt.foundit.data.model.ReportType
 import com.leprompt.foundit.data.repository.LocalReportRepository
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -71,6 +74,24 @@ class PhotoStorageTest {
             assertEquals(listOf("x"), reports.getReport(active)?.photoUris)
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun hanyaFotoLamaYangTidakTerpakaiDihapus() {
+        val root = File(context.cacheDir, "photo-test").apply { deleteRecursively(); mkdirs() }
+        try {
+            val store = PhotoStore(object : ContextWrapper(context) { override fun getFilesDir() = root })
+            fun photo(name: String, modified: Long) =
+                File(root, "photos/$name").apply { parentFile?.mkdirs(); writeText("x"); setLastModified(modified) }
+            val used = photo("used.jpg", 1_000)
+            val abandoned = photo("abandoned.jpg", 1_000)
+            val recent = photo("recent.jpg", 90_000)
+
+            store.deleteUnused(listOf("file://${used.path}"), before = 50_000)
+            assertEquals(listOf(true, false, true), listOf(used, abandoned, recent).map { it.exists() })
+        } finally {
+            root.deleteRecursively()
         }
     }
 

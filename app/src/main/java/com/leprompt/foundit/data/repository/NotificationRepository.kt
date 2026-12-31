@@ -25,6 +25,7 @@ interface NotificationRepository {
     fun observeUnreadCount(userId: Long): Flow<Int>
     suspend fun add(draft: NotificationDraft): Long
     suspend fun hasClaimNoticeSince(claimId: Long, type: NotificationType, since: Long): Boolean
+    suspend fun hasMatchNotice(userId: Long, reportId: Long): Boolean
     suspend fun markRead(id: Long)
     suspend fun markReportRead(userId: Long, reportId: Long)
     suspend fun markAllRead(userId: Long)
@@ -51,6 +52,9 @@ class LocalNotificationRepository(
 
     override suspend fun hasClaimNoticeSince(claimId: Long, type: NotificationType, since: Long): Boolean =
         withContext(io) { dao.countForClaim(claimId, type, since) > 0 }
+
+    override suspend fun hasMatchNotice(userId: Long, reportId: Long): Boolean =
+        withContext(io) { dao.countForReport(userId, reportId, NotificationType.MATCH) > 0 }
 
     override suspend fun markRead(id: Long) = withContext(io) { dao.markRead(id) }
 
