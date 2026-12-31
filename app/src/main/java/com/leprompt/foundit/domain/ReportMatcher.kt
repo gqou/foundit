@@ -3,22 +3,17 @@ package com.leprompt.foundit.domain
 import com.leprompt.foundit.data.model.LostReport
 import com.leprompt.foundit.data.model.FoundReport
 import com.leprompt.foundit.data.model.Report
-import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 object ReportMatcher {
-    const val WINDOW_DAYS = 3L
-
-    fun matches(a: Report, b: Report, windowDays: Long = WINDOW_DAYS): Boolean {
+    fun matches(a: Report, b: Report): Boolean {
         if (!a.isActive || !b.isActive || a.isHidden || b.isHidden) return false
-        return isSimilar(a, b, windowDays)
+        return isSimilar(a, b)
     }
 
-    private fun isSimilar(a: Report, b: Report, windowDays: Long = WINDOW_DAYS): Boolean {
+    private fun isSimilar(a: Report, b: Report): Boolean {
         if (a.type == b.type || a.userId == b.userId) return false
-        if (isLinked(a, b)) return true
-        if (a.category != b.category) return false
-        return abs(a.occurredAt - b.occurredAt) <= TimeUnit.DAYS.toMillis(windowDays)
+        return isLinked(a, b) || a.category == b.category
     }
 
     fun isLinked(a: Report, b: Report): Boolean =

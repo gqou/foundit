@@ -27,14 +27,9 @@ class ReportMatcherTest {
     ) = FoundReport(id, userId, "B", category, building, "y", emptyList(), at, at, hidden, FoundStatus.DITEMUKAN, listOf("q"), linkedTo, storedAt)
 
     @Test
-    fun `kategori sama dalam 3 hari dianggap cocok`() {
+    fun `kategori sama dianggap cocok berapa pun selisih waktunya`() {
         assertTrue(ReportMatcher.matches(lost(), found(at = now + 2 * day)))
-        assertTrue(ReportMatcher.matches(lost(), found(at = now - 3 * day)))
-    }
-
-    @Test
-    fun `lebih dari 3 hari tidak cocok`() {
-        assertFalse(ReportMatcher.matches(lost(), found(at = now + 3 * day + 1)))
+        assertTrue(ReportMatcher.matches(lost(), found(at = now - 60 * day)))
     }
 
     @Test
@@ -80,7 +75,7 @@ class ReportMatcherTest {
         fun ids(f: FoundReport, owner: Long?) = ReportMatcher.closeCandidates(f, all, owner).map { it.id }
 
         assertEquals("penerima diketahui", listOf(1L, 5L), ids(found(), 1))
-        assertEquals("titipan, penerima tidak diketahui", listOf(1L, 4L), ids(found(storedAt = Building.POS_SATPAM), null))
+        assertEquals("titipan, penerima tidak diketahui", listOf(1L, 4L, 5L), ids(found(storedAt = Building.POS_SATPAM), null))
         assertEquals("terhubung langsung", listOf(4L), ids(found(linkedTo = 4), null))
         assertEquals("yang terhubung sudah tertutup", emptyList<Long>(), ids(found(linkedTo = 6), 1))
     }
@@ -103,8 +98,8 @@ class ReportMatcherTest {
     }
 
     @Test
-    fun `laporan yang terhubung langsung tetap cocok walau lokasi dan waktunya beda`() {
-        val linked = found(id = 20, building = Building.PARKIRAN, at = now + 10 * day, linkedTo = 1)
+    fun `laporan yang terhubung langsung tetap cocok walau kategori dan lokasinya beda`() {
+        val linked = found(id = 20, category = Category.TAS, building = Building.PARKIRAN, linkedTo = 1)
         assertTrue(ReportMatcher.matches(lost(), linked))
         assertFalse(ReportMatcher.matches(lost(id = 5), linked))
         assertEquals(listOf(20L, 2L), ReportMatcher.findMatches(lost(), listOf(found(), linked)).map { it.id })
