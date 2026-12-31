@@ -11,7 +11,7 @@ import org.junit.Test
 class ReportDetailsTest {
     private fun report(description: String) = LostReport(
         id = 1, userId = 1, ownerName = "Rani", category = Category.DOMPET, building = Building.entries.first(),
-        description = description, photoUri = null, occurredAt = 0, createdAt = 0, isHidden = false,
+        description = description, photoUris = emptyList(), occurredAt = 0, createdAt = 0, isHidden = false,
         status = LostStatus.DICARI, linkedReportId = null,
     )
 

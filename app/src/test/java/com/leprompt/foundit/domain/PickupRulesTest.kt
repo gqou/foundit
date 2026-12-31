@@ -22,7 +22,7 @@ class PickupRulesTest {
     ) = PickupRules.precheck(officerPost, storedAt, status, form)
 
     private fun found(storedAt: Building?) = FoundReport(
-        1, 1, "Pos", Category.KUNCI, Building.PARKIRAN, "Kunci", null, 0, 0, false,
+        1, 1, "Pos", Category.KUNCI, Building.PARKIRAN, "Kunci", emptyList(), 0, 0, false,
         FoundStatus.DITEMUKAN, listOf("q"), storedAt = storedAt,
     )
 

@@ -22,7 +22,7 @@ import com.leprompt.foundit.data.model.User
 
 internal const val SEPARATOR = '\u001F'
 
-internal fun String?.splitQuestions(): List<String> =
+internal fun String?.splitList(): List<String> =
     this?.split(SEPARATOR)?.filter { it.isNotBlank() }.orEmpty()
 
 internal fun UserEntity.toModel() = User(
@@ -41,7 +41,7 @@ internal fun ReportWithOwner.toModel(): Report = when (type) {
     ReportType.LOST -> LostReport(
         id = id, userId = userId, ownerName = ownerName,
         category = Category.fromName(category), building = Building.fromName(building),
-        description = description, photoUri = photoUri, occurredAt = occurredAt,
+        description = description, photoUris = photos.splitList(), occurredAt = occurredAt,
         createdAt = createdAt, isHidden = isHidden,
         status = LostStatus.entries.firstOrNull { it.name == status } ?: LostStatus.DICARI,
         linkedReportId = linkedReportId,
@@ -49,10 +49,10 @@ internal fun ReportWithOwner.toModel(): Report = when (type) {
     ReportType.FOUND -> FoundReport(
         id = id, userId = userId, ownerName = ownerName,
         category = Category.fromName(category), building = Building.fromName(building),
-        description = description, photoUri = photoUri, occurredAt = occurredAt,
+        description = description, photoUris = photos.splitList(), occurredAt = occurredAt,
         createdAt = createdAt, isHidden = isHidden,
         status = FoundStatus.entries.firstOrNull { it.name == status } ?: FoundStatus.DITEMUKAN,
-        questions = questions.splitQuestions(),
+        questions = questions.splitList(),
         linkedReportId = linkedReportId,
         storedAt = storedAt.toBuilding(),
     )
@@ -77,7 +77,7 @@ internal fun ClaimRow.toModel(revealAnswers: Boolean): Claim {
         finderId = finderId,
         claimantId = claimantId,
         claimantName = claimantName,
-        questions = questions.splitQuestions(),
+        questions = questions.splitList(),
         answers = answers.takeIf { revealAnswers },
         status = status,
         attemptCount = attemptCount,

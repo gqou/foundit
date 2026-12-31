@@ -63,7 +63,7 @@ class ClaimFlowTest {
     fun tearDown() = db.close()
 
     private suspend fun report(userId: Long, type: ReportType, building: Building, linked: Long? = null) = reports.createReport(
-        ReportDraft(userId, type, Category.KUNCI, building, "Kunci", null, 0L, if (type == ReportType.FOUND) listOf("Q") else emptyList(), linked)
+        ReportDraft(userId, type, Category.KUNCI, building, "Kunci", emptyList(), 0L, if (type == ReportType.FOUND) listOf("Q") else emptyList(), linked)
     )
     private suspend fun submit(id: Long, user: Long) = (claims.submitClaim(id, user, listOf("x")) as ClaimResult.Success).claimId
     private suspend fun attempt(id: Long, user: Long) = claims.observeAttempt(id, user).first()!!

@@ -50,11 +50,11 @@ class FakeReportRepository(
         val report: Report = when (draft.type) {
             ReportType.LOST -> LostReport(
                 id, draft.userId, "Saya", draft.category, draft.building, draft.description,
-                draft.photoUri, draft.occurredAt, now, false, LostStatus.DICARI, null,
+                draft.photoUris, draft.occurredAt, now, false, LostStatus.DICARI, null,
             )
             ReportType.FOUND -> FoundReport(
                 id, draft.userId, "Saya", draft.category, draft.building, draft.description,
-                draft.photoUri, draft.occurredAt, now, false, FoundStatus.DITEMUKAN,
+                draft.photoUris, draft.occurredAt, now, false, FoundStatus.DITEMUKAN,
                 draft.questions, draft.linkedReportId, officerPosts[draft.userId],
             )
         }
@@ -120,22 +120,22 @@ class FakeReportRepository(
     }
 
     private fun LostReport.copyStatus(s: LostStatus) = LostReport(
-        id, userId, ownerName, category, building, description, photoUri,
+        id, userId, ownerName, category, building, description, photoUris,
         occurredAt, createdAt, isHidden, s, linkedReportId,
     )
 
     private fun FoundReport.copyStatus(s: FoundStatus) = FoundReport(
-        id, userId, ownerName, category, building, description, photoUri,
+        id, userId, ownerName, category, building, description, photoUris,
         occurredAt, createdAt, isHidden, s, questions, linkedReportId, storedAt,
     )
 
     private fun Report.copyHidden(hidden: Boolean): Report = when (this) {
         is LostReport -> LostReport(
-            id, userId, ownerName, category, building, description, photoUri,
+            id, userId, ownerName, category, building, description, photoUris,
             occurredAt, createdAt, hidden, status, linkedReportId,
         )
         is FoundReport -> FoundReport(
-            id, userId, ownerName, category, building, description, photoUri,
+            id, userId, ownerName, category, building, description, photoUris,
             occurredAt, createdAt, hidden, status, questions, linkedReportId, storedAt,
         )
         else -> this
@@ -147,18 +147,18 @@ class FakeReportRepository(
             return listOf(
                 FoundReport(
                     1, 2, "Bima Saputra", Category.DOMPET, Building.FTI,
-                    "Dompet kulit warna cokelat. Ditemukan di Lab Komputer.", null,
+                    "Dompet kulit warna cokelat. Ditemukan di Lab Komputer.", emptyList(),
                     now - 18 * hour, now - 17 * hour, false, FoundStatus.DITEMUKAN,
                     listOf("Ada gantungan apa di dompet itu?"),
                 ),
                 LostReport(
                     2, 1, "Rani Pratiwi", Category.DOMPET, Building.FTI,
-                    "Dompet cokelat hilang setelah praktikum.", null,
+                    "Dompet cokelat hilang setelah praktikum.", emptyList(),
                     now - 20 * hour, now - 19 * hour, false, LostStatus.DICARI, null,
                 ),
                 FoundReport(
                     3, 3, "Dewi Lestari", Category.ELEKTRONIK, Building.PERPUSTAKAAN,
-                    "Earphone nirkabel putih dengan case.", null,
+                    "Earphone nirkabel putih dengan case.", emptyList(),
                     now - 5 * hour, now - 5 * hour, false, FoundStatus.DITEMUKAN,
                     listOf("Apa merek earphone tersebut?"),
                 ),

@@ -33,7 +33,6 @@ data class ReportEntity(
     val type: ReportType,
     val category: String,
     val description: String,
-    val photoUri: String?,
     val building: String,
     val occurredAt: Long,
     val createdAt: Long,
@@ -42,6 +41,20 @@ data class ReportEntity(
     val linkedReportId: Long? = null,
     val resolvedAt: Long? = null,
     val storedAt: String? = null,
+)
+
+@Entity(
+    tableName = "report_photos",
+    foreignKeys = [ForeignKey(
+        entity = ReportEntity::class, parentColumns = ["id"], childColumns = ["reportId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("reportId")],
+)
+data class ReportPhotoEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val reportId: Long,
+    val uri: String,
 )
 
 @Entity(
@@ -172,7 +185,7 @@ data class ReportWithOwner(
     val type: ReportType,
     val category: String,
     val description: String,
-    val photoUri: String?,
+    val photos: String?,
     val building: String,
     val occurredAt: Long,
     val createdAt: Long,

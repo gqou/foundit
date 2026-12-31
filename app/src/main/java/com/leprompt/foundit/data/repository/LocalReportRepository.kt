@@ -58,7 +58,6 @@ class LocalReportRepository(
             type = draft.type,
             category = draft.category.name,
             description = draft.description.trim(),
-            photoUri = draft.photoUri,
             building = draft.building.name,
             occurredAt = draft.occurredAt,
             createdAt = now,
@@ -72,7 +71,7 @@ class LocalReportRepository(
         val cleanQuestions = draft.questions
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-        dao.insertWithQuestions(entity, cleanQuestions)
+        dao.insertWithDetails(entity, cleanQuestions, draft.photoUris)
     }
 
     override suspend fun findMatches(reportId: Long): List<Report> = withContext(io) {
@@ -138,7 +137,7 @@ class LocalReportRepository(
             val byId = reports.associateBy { it.id }
             flags.mapNotNull { flag ->
                 byId[flag.reportId]?.let { report ->
-                    FlaggedReport(report, flag.flagCount, flag.reasons.splitQuestions().distinct())
+                    FlaggedReport(report, flag.flagCount, flag.reasons.splitList().distinct())
                 }
             }
         }.flowOn(io)

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,7 +18,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -55,10 +59,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -153,7 +159,7 @@ fun ReportDetailScreen(
                 Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                report.photoUri?.let { Hero(it, report.category) }
+                if (report.photoUris.isNotEmpty()) PhotoPager(report.photoUris, report.category)
                 TitleBlock(report, state.isOwner)
 
                 report.details?.let { details ->
@@ -347,24 +353,40 @@ private fun SectionHeader(text: String) = Text(
 )
 
 @Composable
-private fun Hero(photoUri: String, category: Category) {
-    AsyncImage(
-        model = photoUri,
-        contentDescription = "Foto ${category.label}",
-        contentScale = ContentScale.Crop,
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .aspectRatio(16f / 10f)
-            .clip(RoundedCornerShape(22.dp))
-            .background(FoundIt.colors.fill),
-    )
+private fun PhotoPager(photoUris: List<String>, category: Category) {
+    val pager = rememberPagerState { photoUris.size }
+    Box {
+        HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 8.dp) { page ->
+            AsyncImage(
+                model = photoUris[page],
+                contentDescription = "Foto ${category.label}, ${page + 1} dari ${photoUris.size}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 10f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(FoundIt.colors.fill),
+            )
+        }
+        if (photoUris.size > 1) Text(
+            "${pager.currentPage + 1}/${photoUris.size}",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 28.dp, bottom = 12.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.6f))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .clearAndSetSemantics {},
+        )
+    }
 }
 
 @Composable
 private fun TitleBlock(report: Report, isOwner: Boolean) {
     Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (report.photoUri == null) CategoryTile(report.category, 64.dp, accent = report.typeColor())
+        if (report.photoUris.isEmpty()) CategoryTile(report.category, 64.dp, accent = report.typeColor())
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 StatusPill(report)

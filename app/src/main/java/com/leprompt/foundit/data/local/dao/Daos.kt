@@ -2,6 +2,7 @@ package com.leprompt.foundit.data.local.dao
 
 import com.leprompt.foundit.data.local.entity.NotificationEntity
 import com.leprompt.foundit.data.local.entity.PickupEntity
+import com.leprompt.foundit.data.local.entity.ReportPhotoEntity
 import com.leprompt.foundit.data.model.NotificationType
 import androidx.room.Dao
 import androidx.room.Insert
@@ -22,10 +23,12 @@ import com.leprompt.foundit.data.local.entity.VerificationQuestionEntity
 import kotlinx.coroutines.flow.Flow
 
 private const val REPORT_SELECT = """
-    SELECT r.id, r.userId, u.name AS ownerName, r.type, r.category, r.description, r.photoUri,
+    SELECT r.id, r.userId, u.name AS ownerName, r.type, r.category, r.description,
            r.building, r.occurredAt, r.createdAt, r.status, r.isHidden, r.linkedReportId, r.storedAt,
            (SELECT group_concat(question, char(31)) FROM verification_questions
-              WHERE reportId = r.id) AS questions
+              WHERE reportId = r.id) AS questions,
+           (SELECT group_concat(uri, char(31)) FROM
+              (SELECT uri FROM report_photos WHERE reportId = r.id ORDER BY id)) AS photos
     FROM reports r JOIN users u ON u.id = r.userId
 """
 
@@ -89,12 +92,16 @@ interface ReportDao {
     @Insert
     suspend fun insertQuestions(questions: List<VerificationQuestionEntity>)
 
+    @Insert
+    suspend fun insertPhotos(photos: List<ReportPhotoEntity>)
+
     @Transaction
-    suspend fun insertWithQuestions(report: ReportEntity, questions: List<String>): Long {
+    suspend fun insertWithDetails(report: ReportEntity, questions: List<String>, photoUris: List<String> = emptyList()): Long {
         val id = insert(report)
         if (questions.isNotEmpty()) {
             insertQuestions(questions.map { VerificationQuestionEntity(reportId = id, question = it) })
         }
+        insertPhotos(photoUris.map { ReportPhotoEntity(reportId = id, uri = it) })
         return id
     }
 
@@ -144,10 +151,10 @@ interface ReportDao {
     @Query("DELETE FROM moderation_flags WHERE reportId = :reportId")
     suspend fun clearFlags(reportId: Long)
 
-    @Query("SELECT photoUri FROM reports WHERE resolvedAt IS NOT NULL AND resolvedAt < :before AND photoUri IS NOT NULL")
+    @Query("SELECT p.uri FROM report_photos p JOIN reports r ON r.id = p.reportId WHERE r.resolvedAt < :before")
     suspend fun expiredPhotos(before: Long): List<String>
 
-    @Query("UPDATE reports SET photoUri = NULL WHERE resolvedAt IS NOT NULL AND resolvedAt < :before")
+    @Query("DELETE FROM report_photos WHERE reportId IN (SELECT id FROM reports WHERE resolvedAt < :before)")
     suspend fun clearExpiredPhotos(before: Long): Int
 }
 

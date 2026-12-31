@@ -41,8 +41,8 @@ class FeedFilterTest {
     @Test
     fun `filter tanggal dan kata kunci`() = runTest {
         val repo = FakeReportRepository(emptyList())
-        repo.createReport(ReportDraft(1, ReportType.LOST, Category.TAS, Building.FBE, "Tas ransel hitam", null, now - 10 * 86_400_000L))
-        repo.createReport(ReportDraft(1, ReportType.LOST, Category.TAS, Building.FBE, "Tas selempang", null, now))
+        repo.createReport(ReportDraft(1, ReportType.LOST, Category.TAS, Building.FBE, "Tas ransel hitam", emptyList(), now - 10 * 86_400_000L))
+        repo.createReport(ReportDraft(1, ReportType.LOST, Category.TAS, Building.FBE, "Tas selempang", emptyList(), now))
         val all = repo.observeReports().first()
         assertEquals(1, FeedViewModel.applyFilter(all, FeedFilter(dateRange = DateRange.WEEK), now).size)
         assertEquals("Tas ransel hitam", FeedViewModel.applyFilter(all, FeedFilter(query = "ransel"), now).single().description)

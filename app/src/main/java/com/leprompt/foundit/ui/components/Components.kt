@@ -147,7 +147,7 @@ fun TintedButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            icon?.let { Icon(it, contentDescription = null, tint = color, modifier = Modifier.size(18.dp)) }
+            icon?.let { Icon(it, contentDescription = null, tint = color.copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(18.dp)) }
             Text(text, style = MaterialTheme.typography.labelMedium, color = color.copy(alpha = if (enabled) 1f else 0.4f))
         }
     }
@@ -316,7 +316,7 @@ fun CategoryTile(category: Category, size: Dp, modifier: Modifier = Modifier, co
 
 @Composable
 fun ReportThumbnail(report: Report, size: Dp, modifier: Modifier = Modifier) {
-    val photo = report.photoUri
+    val photo = report.coverPhoto
     if (photo != null) {
         AsyncImage(
             model = photo,

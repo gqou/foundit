@@ -27,7 +27,7 @@ data class CreateReportUiState(
     val category: Category? = null,
     val building: Building? = null,
     val occurredAt: Long = System.currentTimeMillis(),
-    val photoUri: String? = null,
+    val photoUris: List<String> = emptyList(),
     val isImportingPhoto: Boolean = false,
     val questions: List<String> = listOf(""),
     val answeredLost: LostReport? = null,
@@ -46,6 +46,7 @@ data class CreateReportUiState(
             if (category == null) add("kategori")
             if (building == null) add("lokasi")
         }
+    val remainingPhotos: Int get() = ReportDraft.MAX_PHOTOS - photoUris.size
     val canSubmit: Boolean get() = missingFields.isEmpty() && !isSaving && !isImportingPhoto
 }
 
@@ -100,28 +101,33 @@ class CreateReportViewModel(
     }
 
     fun onCameraPhoto(fileUri: String) {
-        photoStore.delete(_uiState.value.photoUri)
-        _uiState.update { it.copy(photoUri = fileUri) }
+        if (_uiState.value.remainingPhotos <= 0) return photoStore.delete(fileUri)
+        _uiState.update { it.copy(photoUris = it.photoUris + fileUri, error = null) }
     }
 
-    fun onGalleryPhoto(uri: Uri) {
+    fun onGalleryPhotos(uris: List<Uri>) {
+        val picked = uris.take(_uiState.value.remainingPhotos)
+        if (picked.isEmpty() || _uiState.value.isImportingPhoto) return
         _uiState.update { it.copy(isImportingPhoto = true) }
         viewModelScope.launch {
-            val stored = photoStore.importFrom(uri)
-            photoStore.delete(_uiState.value.photoUri)
+            val stored = picked.mapNotNull { photoStore.importFrom(it) }
             _uiState.update {
                 it.copy(
-                    photoUri = stored ?: it.photoUri,
+                    photoUris = it.photoUris + stored,
                     isImportingPhoto = false,
-                    error = if (stored == null) "Foto tidak bisa dibuka." else null,
+                    error = when {
+                        stored.size < picked.size -> "Sebagian foto tidak bisa dibuka."
+                        picked.size < uris.size -> "Maksimal ${ReportDraft.MAX_PHOTOS} foto. Sisanya tidak ditambahkan."
+                        else -> null
+                    },
                 )
             }
         }
     }
 
-    fun removePhoto() {
-        photoStore.delete(_uiState.value.photoUri)
-        _uiState.update { it.copy(photoUri = null) }
+    fun removePhoto(uri: String) {
+        photoStore.delete(uri)
+        _uiState.update { it.copy(photoUris = it.photoUris - uri) }
     }
 
     fun submit() {
@@ -141,7 +147,7 @@ class CreateReportViewModel(
                     category = requireNotNull(s.category),
                     building = requireNotNull(s.building),
                     description = s.description,
-                    photoUri = s.photoUri,
+                    photoUris = s.photoUris,
                     occurredAt = s.occurredAt,
                     questions = if (s.type == ReportType.FOUND) {
                         s.resolvedQuestions

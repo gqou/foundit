@@ -81,6 +81,7 @@ import coil3.compose.AsyncImage
 import com.leprompt.foundit.FoundItApplication
 import com.leprompt.foundit.data.model.Building
 import com.leprompt.foundit.data.model.Category
+import com.leprompt.foundit.data.model.ReportDraft
 import com.leprompt.foundit.data.model.ReportType
 import com.leprompt.foundit.domain.toClock
 import com.leprompt.foundit.domain.toShortDate
@@ -157,10 +158,11 @@ fun CreateReportScreen(
             }
 
             PhotoSection(
-                photoUri = state.photoUri,
+                type = state.type,
+                photoUris = state.photoUris,
                 importing = state.isImportingPhoto,
                 onCamera = viewModel::onCameraPhoto,
-                onGallery = viewModel::onGalleryPhoto,
+                onGallery = viewModel::onGalleryPhotos,
                 onRemove = viewModel::removePhoto,
             )
 
@@ -329,11 +331,12 @@ private fun SectionLabel(text: String) = Text(
 
 @Composable
 private fun PhotoSection(
-    photoUri: String?,
+    type: ReportType,
+    photoUris: List<String>,
     importing: Boolean,
     onCamera: (String) -> Unit,
-    onGallery: (Uri) -> Unit,
-    onRemove: () -> Unit,
+    onGallery: (List<Uri>) -> Unit,
+    onRemove: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val photoStore = remember { (context.applicationContext as FoundItApplication).container.photoStore }
@@ -355,51 +358,65 @@ private fun PhotoSection(
         permissionDenied = !granted
         if (granted) launchCamera()
     }
-    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let(onGallery)
+    val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { onGallery(listOf(it)) }
     }
+    val pickSeveral = rememberLauncherForActivityResult(
+        remember { ActivityResultContracts.PickMultipleVisualMedia(ReportDraft.MAX_PHOTOS) }, onGallery,
+    )
+    val remaining = ReportDraft.MAX_PHOTOS - photoUris.size
+    val canAdd = remaining > 0 && !importing
 
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            "Foto (opsional)",
-            style = MaterialTheme.typography.labelMedium,
+        Row(Modifier.padding(horizontal = 4.dp)) {
+            Text(
+                "Foto (opsional)",
+                style = MaterialTheme.typography.labelMedium,
+                color = FoundIt.colors.secondaryLabel,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "${photoUris.size}/${ReportDraft.MAX_PHOTOS}",
+                style = MaterialTheme.typography.labelMedium,
+                color = FoundIt.colors.secondaryLabel,
+            )
+        }
+        if (importing || photoUris.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                repeat(ReportDraft.MAX_PHOTOS) { index ->
+                    val uri = photoUris.getOrNull(index)
+                    when {
+                        uri != null -> PhotoThumbnail(uri, index + 1, onRemove = { onRemove(uri) }, modifier = Modifier.weight(1f))
+                        importing && index == photoUris.size -> Box(
+                            Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface),
+                            contentAlignment = Alignment.Center,
+                        ) { CircularProgressIndicator(Modifier.size(28.dp)) }
+                        else -> Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        if (photoUris.size > 1) Text(
+            "Foto pertama tampil di beranda.",
+            style = MaterialTheme.typography.bodySmall,
             color = FoundIt.colors.secondaryLabel,
             modifier = Modifier.padding(start = 4.dp),
         )
-        if (importing || photoUri != null) Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 10f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (importing) CircularProgressIndicator()
-            else {
-                AsyncImage(
-                    model = photoUri,
-                    contentDescription = "Foto barang yang dipilih",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                IconButton(
-                    onClick = onRemove,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-                        .size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
-                ) { Icon(Icons.Rounded.Close, contentDescription = "Hapus foto", tint = Color.White) }
-            }
-        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TintedButton(
-                text = "Kamera", icon = Icons.Rounded.PhotoCamera, modifier = Modifier.weight(1f),
+                text = "Kamera", icon = Icons.Rounded.PhotoCamera, modifier = Modifier.weight(1f), enabled = canAdd,
                 onClick = {
                     val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                     if (granted) launchCamera() else cameraPermission.launch(Manifest.permission.CAMERA)
                 },
             )
             TintedButton(
-                text = "Galeri", icon = Icons.Rounded.PhotoLibrary, modifier = Modifier.weight(1f),
-                onClick = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                text = "Galeri", icon = Icons.Rounded.PhotoLibrary, modifier = Modifier.weight(1f), enabled = canAdd,
+                onClick = {
+                    val images = ActivityResultContracts.PickVisualMedia.ImageOnly
+                    if (remaining > 1) pickSeveral.launch(PickVisualMediaRequest(images, maxItems = remaining, isOrderedSelection = true))
+                    else pickOne.launch(PickVisualMediaRequest(images))
+                },
             )
         }
         if (permissionDenied) {
@@ -419,9 +436,28 @@ private fun PhotoSection(
             Icon(Icons.Rounded.PrivacyTip, contentDescription = null, tint = FoundIt.colors.warning, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                "Jangan memotret ciri rahasia barang, atau nama, NIM, dan foto pada KTM/KTP.",
+                if (type == ReportType.FOUND) "Pastikan ciri khusus barang tidak terlihat di foto mana pun, karena itu yang ditanyakan ke pemilik. Tutupi juga nama, NIM, dan foto pada KTM/KTP."
+                else "Jangan memotret ciri rahasia barang, atau nama, NIM, dan foto pada KTM/KTP.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhotoThumbnail(uri: String, number: Int, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(FoundIt.colors.fill)) {
+        AsyncImage(
+            model = uri,
+            contentDescription = "Foto barang $number",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        IconButton(onClick = onRemove, modifier = Modifier.align(Alignment.TopEnd)) {
+            Icon(
+                Icons.Rounded.Close, contentDescription = "Hapus foto $number", tint = Color.White,
+                modifier = Modifier.size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(5.dp),
             )
         }
     }

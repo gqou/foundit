@@ -7,12 +7,14 @@ abstract class Report(
     val category: Category,
     val building: Building,
     val description: String,
-    val photoUri: String?,
+    val photoUris: List<String>,
     val occurredAt: Long,
     val createdAt: Long,
     val isHidden: Boolean,
 ) {
     abstract val type: ReportType
+
+    val coverPhoto: String? get() = photoUris.firstOrNull()
 
     abstract val statusLabel: String
 
@@ -42,13 +44,13 @@ class LostReport(
     category: Category,
     building: Building,
     description: String,
-    photoUri: String?,
+    photoUris: List<String>,
     occurredAt: Long,
     createdAt: Long,
     isHidden: Boolean,
     val status: LostStatus,
     val linkedReportId: Long?,
-) : Report(id, userId, ownerName, category, building, description, photoUri, occurredAt, createdAt, isHidden) {
+) : Report(id, userId, ownerName, category, building, description, photoUris, occurredAt, createdAt, isHidden) {
     override val type = ReportType.LOST
     override val statusLabel: String get() = status.label
     override val isActive: Boolean get() = status == LostStatus.DICARI
@@ -62,7 +64,7 @@ class FoundReport(
     category: Category,
     building: Building,
     description: String,
-    photoUri: String?,
+    photoUris: List<String>,
     occurredAt: Long,
     createdAt: Long,
     isHidden: Boolean,
@@ -70,7 +72,7 @@ class FoundReport(
     val questions: List<String>,
     val linkedReportId: Long? = null,
     val storedAt: Building? = null,
-) : Report(id, userId, ownerName, category, building, description, photoUri, occurredAt, createdAt, isHidden) {
+) : Report(id, userId, ownerName, category, building, description, photoUris, occurredAt, createdAt, isHidden) {
     override val type = ReportType.FOUND
     override val statusLabel: String get() = status.label
     override val isActive: Boolean

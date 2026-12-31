@@ -18,13 +18,13 @@ class ReportMatcherTest {
     private fun lost(
         id: Long = 1, userId: Long = 1, category: Category = Category.DOMPET,
         building: Building = Building.FTI, at: Long = now, status: LostStatus = LostStatus.DICARI,
-    ) = LostReport(id, userId, "A", category, building, "x", null, at, at, false, status, null)
+    ) = LostReport(id, userId, "A", category, building, "x", emptyList(), at, at, false, status, null)
 
     private fun found(
         id: Long = 2, userId: Long = 2, category: Category = Category.DOMPET,
         building: Building = Building.FTI, at: Long = now, hidden: Boolean = false, linkedTo: Long? = null,
         storedAt: Building? = null,
-    ) = FoundReport(id, userId, "B", category, building, "y", null, at, at, hidden, FoundStatus.DITEMUKAN, listOf("q"), linkedTo, storedAt)
+    ) = FoundReport(id, userId, "B", category, building, "y", emptyList(), at, at, hidden, FoundStatus.DITEMUKAN, listOf("q"), linkedTo, storedAt)
 
     @Test
     fun `kategori sama dalam 3 hari dianggap cocok`() {

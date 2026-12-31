@@ -32,13 +32,12 @@ class DatabaseSeeder(
                 val ownerId = idsByEmail[dto.ownerEmail] ?: return@forEach
                 val type = ReportType.entries.firstOrNull { it.name == dto.type } ?: return@forEach
                 val occurredAt = now - dto.hoursAgo * hour
-                db.reportDao().insertWithQuestions(
+                db.reportDao().insertWithDetails(
                     ReportEntity(
                         userId = ownerId,
                         type = type,
                         category = dto.category,
                         description = dto.description,
-                        photoUri = null,
                         building = dto.building,
                         occurredAt = occurredAt,
                         createdAt = occurredAt + hour / 2,

@@ -25,11 +25,19 @@ data class ReportDraft(
     val category: Category,
     val building: Building,
     val description: String,
-    val photoUri: String?,
+    val photoUris: List<String>,
     val occurredAt: Long,
     val questions: List<String> = emptyList(),
     val linkedReportId: Long? = null,
-)
+) {
+    init {
+        require(photoUris.size <= MAX_PHOTOS) { "Maksimal $MAX_PHOTOS foto." }
+    }
+
+    companion object {
+        const val MAX_PHOTOS = 3
+    }
+}
 
 data class Claim(
     val id: Long,
