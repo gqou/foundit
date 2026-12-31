@@ -27,6 +27,14 @@ class PhotoStore(private val context: Context) {
         }.getOrNull()
     }
 
+    suspend fun importSeedPhoto(name: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val target = File(dir, "img_${UUID.randomUUID()}.jpg")
+            context.assets.open("seed_photos/$name").use { input -> target.outputStream().use { input.copyTo(it) } }
+            Uri.fromFile(target).toString()
+        }.getOrNull()
+    }
+
     fun deleteUnused(usedUris: List<String>, before: Long) {
         val usedNames = usedUris.map { it.substringAfterLast('/') }.toSet()
         dir.listFiles().orEmpty()

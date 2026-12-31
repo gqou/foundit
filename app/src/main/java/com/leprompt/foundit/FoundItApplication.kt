@@ -29,9 +29,9 @@ class AppContainer(context: Context) {
     val userRepository: UserRepository = LocalUserRepository(database.userDao(), session)
     val notificationRepository: NotificationRepository = LocalNotificationRepository(database.notificationDao())
     val notifier = Notifier(context, notificationRepository, session)
-    val seeder = DatabaseSeeder(database, MockRemoteDataSource(context))
-    val workScheduler = WorkScheduler(context)
     val photoStore = PhotoStore(context)
+    val workScheduler = WorkScheduler(context)
+    val seeder = DatabaseSeeder(database, MockRemoteDataSource(context), photoStore) { workScheduler.scheduleMatching(it) }
 }
 
 class FoundItApplication : Application() {

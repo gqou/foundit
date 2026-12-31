@@ -24,6 +24,7 @@ data class SeedReportDto(
     val hoursAgo: Int,
     val status: String,
     val questions: List<String> = emptyList(),
+    val photos: List<String> = emptyList(),
 )
 
 @Serializable

@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -147,6 +148,12 @@ fun ProfileScreen(
                     title = "Privasi & keamanan",
                     icon = Icons.Rounded.Shield,
                     subtitle = "Nomor HP tidak pernah dibagikan. Jawaban klaim hanya dilihat penemu dan Admin.",
+                )
+                RowDivider()
+                GroupedRow(
+                    title = "Kredit foto demo",
+                    icon = Icons.Rounded.PhotoLibrary,
+                    subtitle = "Wikimedia Commons: Oleksij Kołomijczuk (CC BY-SA 4.0), BIEK, Jasonlee9102, dan Nicholas Gemini (CC BY-SA 3.0), MediaPhoto.Org (CC BY 3.0), Yovt dan Byoung82 (CC0). Foto diperkecil, sebagian dipotong.",
                 )
             }
 

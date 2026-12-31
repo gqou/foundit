@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.leprompt.foundit.PhotoStore
 import com.leprompt.foundit.data.local.FoundItDatabase
+import com.leprompt.foundit.data.remote.MockRemoteDataSource
 import com.leprompt.foundit.data.local.MIGRATION_3_4
 import com.leprompt.foundit.data.local.entity.UserEntity
 import com.leprompt.foundit.data.model.Building
@@ -91,6 +92,26 @@ class PhotoStorageTest {
             store.deleteUnused(listOf("file://${used.path}"), before = 50_000)
             assertEquals(listOf(true, false, true), listOf(used, abandoned, recent).map { it.exists() })
         } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun dataDemoMemuatFotoDanDicocokkan() = runBlocking {
+        val root = File(context.cacheDir, "seed-test").apply { deleteRecursively(); mkdirs() }
+        val db = Room.inMemoryDatabaseBuilder(context, FoundItDatabase::class.java).build()
+        try {
+            val store = PhotoStore(object : ContextWrapper(context) { override fun getFilesDir() = root })
+            val lostIds = mutableListOf<Long>()
+            DatabaseSeeder(db, MockRemoteDataSource(context), store) { lostIds += it }.seedIfEmpty()
+            val reports = LocalReportRepository(db.reportDao(), db.userDao())
+            val matched = lostIds.filter { reports.findMatches(it).isNotEmpty() }.map { reports.getReport(it)?.category }
+            assertEquals(setOf(Category.DOMPET, Category.KUNCI), matched.toSet())
+            val photos = db.reportDao().allPhotos()
+            assertEquals(8, photos.size)
+            assertEquals(8, File(root, "photos").listFiles().orEmpty().count { it.length() > 0 })
+        } finally {
+            db.close()
             root.deleteRecursively()
         }
     }

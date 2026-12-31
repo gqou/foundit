@@ -16,8 +16,9 @@
       "hoursAgo": 26,
       "status": "DITEMUKAN",
       "questions": [
-        "Ada berapa anak kunci dan apa bentuk gantungannya?"
-      ]
+        "Apa bentuk dan warna gantungannya?"
+      ],
+      "photos": ["kunci_temuan.jpg"]
     },
     {
       "ownerEmail": "bima@students.uii.ac.id",
@@ -28,9 +29,10 @@
       "hoursAgo": 18,
       "status": "DITEMUKAN",
       "questions": [
-        "Ada gantungan atau stiker apa di dompet itu?",
+        "Kartu apa saja yang ada di dalam dompet itu?",
         "Bank apa kartu debit di dalamnya?"
-      ]
+      ],
+      "photos": ["dompet.jpg"]
     },
     {
       "ownerEmail": "rani@students.uii.ac.id",
@@ -39,7 +41,8 @@
       "building": "FTI",
       "description": "Dompet cokelat hilang. Terakhir dipakai setelah praktikum sore di FTI.",
       "hoursAgo": 20,
-      "status": "DICARI"
+      "status": "DICARI",
+      "photos": ["dompet_hilang.jpg"]
     },
     {
       "ownerEmail": "dewi@students.uii.ac.id",
@@ -50,29 +53,32 @@
       "hoursAgo": 5,
       "status": "DITEMUKAN",
       "questions": [
-        "Apa merek earphone tersebut?"
-      ]
+        "Apa nama perangkat yang muncul saat earphone disambungkan?"
+      ],
+      "photos": ["earphone.jpg"]
     },
     {
       "ownerEmail": "bima@students.uii.ac.id",
       "type": "LOST",
       "category": "KUNCI",
       "building": "MASJID",
-      "description": "Kunci motor dengan gantungan bola basket oranye. Kemungkinan jatuh di area wudhu pria.",
+      "description": "Kunci motor dengan gantungan merah. Kemungkinan jatuh di area wudhu pria.",
       "hoursAgo": 30,
-      "status": "DICARI"
+      "status": "DICARI",
+      "photos": ["kunci_hilang.jpg"]
     },
     {
       "ownerEmail": "rani@students.uii.ac.id",
       "type": "FOUND",
       "category": "BOTOL",
       "building": "GKU",
-      "description": "Tumbler stainless hijau tua. Ada di ruang 2.04 setelah kelas pagi.",
+      "description": "Tumbler biru muda dengan gagang. Ada di ruang 2.04 setelah kelas pagi.",
       "hoursAgo": 50,
       "status": "DITEMUKAN",
       "questions": [
         "Ada tulisan atau nama di bagian bawah tumbler?"
-      ]
+      ],
+      "photos": ["tumbler.jpg"]
     },
     {
       "ownerEmail": "dewi@students.uii.ac.id",
@@ -88,21 +94,23 @@
       "type": "FOUND",
       "category": "PAKAIAN",
       "building": "AUDITORIUM",
-      "description": "Jaket hoodie abu-abu ukuran L. Tertinggal di kursi baris tengah setelah seminar.",
+      "description": "Jaket tebal cokelat dengan tudung. Tertinggal di kursi baris tengah setelah seminar.",
       "hoursAgo": 96,
       "status": "DITEMUKAN",
       "questions": [
         "Apa yang ada di saku jaket?"
-      ]
+      ],
+      "photos": ["jaket.jpg"]
     },
     {
       "ownerEmail": "dewi@students.uii.ac.id",
       "type": "LOST",
       "category": "BUKU",
       "building": "FMIPA",
-      "description": "Buku catatan biru berisi rangkuman Kalkulus II.",
+      "description": "Buku catatan hitam berisi rangkuman Kalkulus II.",
       "hoursAgo": 200,
-      "status": "DIKEMBALIKAN"
+      "status": "DIKEMBALIKAN",
+      "photos": ["buku.jpg"]
     }
   ]
 }
