@@ -3,6 +3,7 @@ package com.leprompt.foundit.ui.screens.detail
 import com.leprompt.foundit.data.model.CloseReason
 import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +87,7 @@ import com.leprompt.foundit.ui.components.EmptyState
 import com.leprompt.foundit.ui.components.GroupedRow
 import com.leprompt.foundit.ui.components.GroupedSection
 import com.leprompt.foundit.ui.components.NavBar
+import com.leprompt.foundit.ui.components.PhotoViewer
 import com.leprompt.foundit.ui.components.Pill
 import com.leprompt.foundit.ui.components.PrimaryButton
 import com.leprompt.foundit.ui.components.ReportCard
@@ -371,6 +373,11 @@ private fun SectionHeader(text: String) = Text(
 @Composable
 private fun PhotoPager(photoUris: List<String>, category: Category) {
     val pager = rememberPagerState { photoUris.size }
+    var openedPage by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    openedPage?.let { page ->
+        PhotoViewer(photoUris, page, "Foto ${category.label}", onDismiss = { openedPage = null })
+    }
     Box {
         HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 8.dp) { page ->
             AsyncImage(
@@ -381,7 +388,8 @@ private fun PhotoPager(photoUris: List<String>, category: Category) {
                     .fillMaxWidth()
                     .aspectRatio(16f / 10f)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(FoundIt.colors.fill),
+                    .background(FoundIt.colors.fill)
+                    .clickable(onClickLabel = "Perbesar foto", role = Role.Image) { openedPage = page },
             )
         }
         if (photoUris.size > 1) Text(
