@@ -109,20 +109,7 @@ fun LoginContent(
                 enter = fadeIn() + slideInVertically(spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow)) { it / 3 },
                 exit = fadeOut(),
             ) {
-                Column(Modifier.fillMaxWidth()) {
-                    Wordmark()
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        "Yang hilang di kampus,\nkembali ke pemiliknya.",
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "Lapor, cari, dan klaim barang dengan aman. Khusus civitas UII.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = FoundIt.colors.secondaryLabel,
-                    )
-                }
+                Wordmark()
             }
             Spacer(Modifier.height(48.dp))
 
@@ -148,7 +135,7 @@ fun LoginContent(
             )
 
             val hint = state.error ?: if (state.showDomainHint) "Hanya @students.uii.ac.id atau @uii.ac.id"
-            else "Kami hanya menerima email kampus agar semua pengguna terverifikasi."
+            else "Gunakan email kampus UII."
             Text(
                 hint,
                 style = MaterialTheme.typography.bodySmall,
