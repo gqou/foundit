@@ -60,7 +60,7 @@ fun MyActivityScreen(
             contentPadding = PaddingValues(top = inner.calculateTopPadding(), bottom = contentPadding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(key = "tabs") {
+            if (state.showClaimTabs) item(key = "tabs") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     SegmentedControl(
                         options = ActivityTab.entries.map {

@@ -128,8 +128,7 @@ fun FeedScreen(
             )
         },
         floatingActionButton = {
-            CreateFab(
-                // Petugas hanya mencatat barang temuan, jadi tidak perlu memilih jenis laporan.
+            if (state.user?.canCreateReport == true) CreateFab(
                 onClick = { if (state.user?.isOfficer == true) onCreate(ReportType.FOUND) else showCreateSheet = true },
                 modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()))
         },

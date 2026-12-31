@@ -29,6 +29,7 @@ data class MyActivityUiState(
     val incoming: List<Claim> = emptyList(),
     val mine: List<Claim> = emptyList(),
 ) {
+    val showClaimTabs: Boolean get() = user?.canClaim == true
     val pendingIncoming: Int get() = incoming.count { it.status == ClaimStatus.MENUNGGU }
 }
 
@@ -50,7 +51,7 @@ class MyActivityViewModel(
             tab,
         ) { myReports, incoming, mine, t ->
             MyActivityUiState(
-                isLoading = false, user = user, tab = t,
+                isLoading = false, user = user, tab = if (user.canClaim) t else ActivityTab.REPORTS,
                 reports = myReports.sortedWith(compareByDescending<Report> { it.isActive }.thenByDescending { it.createdAt }),
                 incoming = incoming,
                 mine = mine,

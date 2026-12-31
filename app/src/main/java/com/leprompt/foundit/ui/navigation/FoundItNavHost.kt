@@ -138,12 +138,14 @@ fun FoundItApp(authViewModel: AuthViewModel) {
 
     val backStack by navController.currentBackStackEntryAsState()
     val showTabs = backStack?.isTab() == true
+    val showActivity by authViewModel.showActivity.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val bottomPadding = PaddingValues(bottom = if (showTabs) 80.dp else 0.dp)
         FoundItNavHost(navController, startRoute, authViewModel, bottomPadding)
         if (showTabs) {
             TabBar(
+                tabs = if (showActivity) TABS else TABS.filterNot { it.screen == Screen.Activity },
                 currentRoute = backStack?.destination?.route,
                 onSelect = { screen -> navController.navigateToTab(screen) },
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -275,13 +277,13 @@ private fun FoundItNavHost(
 
 /** Navigation bar Material: tiga tujuan utama, ikon terisi saat aktif. */
 @Composable
-private fun TabBar(currentRoute: String?, onSelect: (Screen) -> Unit, modifier: Modifier = Modifier) {
+private fun TabBar(tabs: List<Tab>, currentRoute: String?, onSelect: (Screen) -> Unit, modifier: Modifier = Modifier) {
     NavigationBar(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp,
     ) {
-        TABS.forEach { tab ->
+        tabs.forEach { tab ->
             val selected = currentRoute == tab.screen.route
             NavigationBarItem(
                 selected = selected,

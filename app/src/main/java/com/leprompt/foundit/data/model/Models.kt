@@ -11,6 +11,8 @@ data class User(
 ) {
     val isAdmin: Boolean get() = role == UserRole.ADMIN
     val isOfficer: Boolean get() = role == UserRole.PETUGAS
+    val canCreateReport: Boolean get() = !isAdmin
+    val canClaim: Boolean get() = role == UserRole.USER
     val initials: String
         get() = name.split(" ").filter { it.isNotBlank() }.take(2)
             .joinToString("") { it.first().uppercase() }

@@ -139,6 +139,7 @@ class CreateReportViewModel(
         viewModelScope.launch {
             try {
                 val user = requireNotNull(users.currentUser.first()) { "Sesi berakhir" }
+                check(user.canCreateReport) { "Admin tidak bisa membuat laporan." }
                 val draft = ReportDraft(
                     userId = user.id,
                     type = s.type,
