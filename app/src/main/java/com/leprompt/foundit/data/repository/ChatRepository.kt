@@ -14,7 +14,6 @@ import kotlinx.coroutines.withContext
 
 interface ChatRepository {
     fun observeMessages(claimId: Long): Flow<List<Message>>
-    /** @return false jika chat belum dibuka (klaim belum disetujui). */
     suspend fun send(claimId: Long, senderId: Long, body: String): Boolean
 }
 

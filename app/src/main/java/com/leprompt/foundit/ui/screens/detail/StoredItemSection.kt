@@ -46,7 +46,6 @@ import com.leprompt.foundit.ui.components.PrimaryButton
 import com.leprompt.foundit.ui.components.RowDivider
 import com.leprompt.foundit.ui.theme.FoundIt
 
-/** Pengganti kartu klaim untuk barang titipan: tempat ambil, atau tombol serahkan untuk petugas pos itu. */
 @Composable
 internal fun StoredItemAction(report: FoundReport, post: Building, canHandOver: Boolean, onHandOver: () -> Unit) {
     Column(
@@ -90,7 +89,6 @@ internal fun StoredItemAction(report: FoundReport, post: Building, canHandOver: 
     }
 }
 
-/** Catatan penyerahan, hanya terlihat oleh pos yang menyerahkan dan Admin. */
 @Composable
 internal fun PickupSection(pickup: Pickup) {
     GroupedSection(header = "Penyerahan", footer = "Hanya terlihat oleh petugas pos ini dan Admin. Identitas pengambil dihapus setelah 90 hari.") {
@@ -104,7 +102,6 @@ internal fun PickupSection(pickup: Pickup) {
     }
 }
 
-/** Formulir penyerahan. Waktu dicatat otomatis saat disimpan. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PickupSheet(isSaving: Boolean, onSubmit: (PickupForm) -> Unit, onDismiss: () -> Unit) {

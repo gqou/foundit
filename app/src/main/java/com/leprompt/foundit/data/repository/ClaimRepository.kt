@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-/** Info percobaan klaim milik pengguna sendiri (tanpa jawaban). */
 data class AttemptInfo(val claimId: Long, val attemptsUsed: Int, val status: ClaimStatus, val rejectReason: String?) {
     val attemptsLeft: Int get() = (ClaimRules.MAX_ATTEMPTS - attemptsUsed).coerceAtLeast(0)
 }
@@ -35,9 +34,7 @@ interface ClaimRepository {
     fun observeClaim(claimId: Long, viewerId: Long, viewerIsAdmin: Boolean): Flow<Claim?>
     suspend fun approve(claimId: Long, finderId: Long): Boolean
     suspend fun reject(claimId: Long, finderId: Long, reason: String): Boolean
-    /** Penemu membatalkan serah terima, sehingga barang bisa diklaim lagi. */
     suspend fun cancelHandover(claimId: Long, finderId: Long): Boolean
-    /** Konfirmasi serah terima oleh pemilik atau penemu. Mengembalikan true jika kasus selesai. */
     suspend fun confirmHandover(claimId: Long, userId: Long): Boolean
 }
 
@@ -60,7 +57,6 @@ class LocalClaimRepository(
             val claimant = db.userDao().getById(claimantId)
             val existing = claimDao.findAttempt(reportId, claimantId)
             ClaimRules.precheck(
-                // Akun pos bukan milik satu orang, jadi tidak boleh mengklaim barang.
                 isFinder = report.userId == claimantId || claimant?.role == UserRole.PETUGAS,
                 foundStatus = report.status,
                 myStatus = existing?.status,
@@ -152,10 +148,8 @@ class LocalClaimRepository(
                 isFinder = row.finderId == finderId, status = row.status, ownerConfirmed = row.ownerConfirmed == true,
             )
             if (!allowed) return@withTransaction false
-            // Jawabannya sudah dinilai benar, jadi jatah pengajuan dikembalikan.
             markRejected(claimId, ClaimRules.CANCELLED_REASON, refund = true)
             claimDao.deleteHandover(claimId)
-            // Laporan yang sudah ditutup penemu tidak dibuka lagi.
             val report = reportDao.getById(row.reportId)?.toModel() as? FoundReport
             if (report?.status == FoundStatus.DALAM_KLAIM) {
                 reportDao.updateStatus(row.reportId, FoundStatus.DITEMUKAN.name)
@@ -201,10 +195,6 @@ class LocalClaimRepository(
         }
     }
 
-    /**
-     * Laporan kehilangan yang dijawab langsung oleh penemu ikut menjadi Dikembalikan. Laporan lain
-     * tidak ditebak; pemiliknya diingatkan lewat CloseReminderWorker.
-     */
     private suspend fun closeAnsweredReport(ownerId: Long, foundId: Long, now: Long) {
         val answeredId = (reportDao.getById(foundId)?.toModel() as? FoundReport)?.linkedReportId ?: return
         val lost = reportDao.getById(answeredId)?.toModel() as? LostReport ?: return

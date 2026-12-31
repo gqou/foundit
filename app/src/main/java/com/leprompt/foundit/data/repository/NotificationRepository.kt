@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-/** Isi notifikasi sebelum disimpan. [claimId] hanya diisi untuk notifikasi yang terkait klaim. */
 data class NotificationDraft(
     val userId: Long,
     val type: NotificationType,
@@ -21,11 +20,9 @@ data class NotificationDraft(
     val claimId: Long? = null,
 )
 
-/** Riwayat notifikasi per pengguna, supaya kabar tidak hilang saat pop-up terlewat. */
 interface NotificationRepository {
     fun observe(userId: Long): Flow<List<AppNotification>>
     fun observeUnreadCount(userId: Long): Flow<Int>
-    /** @return id notifikasi yang tersimpan. */
     suspend fun add(draft: NotificationDraft): Long
     suspend fun hasClaimNoticeSince(claimId: Long, type: NotificationType, since: Long): Boolean
     suspend fun markRead(id: Long)

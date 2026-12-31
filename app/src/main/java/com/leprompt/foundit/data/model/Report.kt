@@ -1,10 +1,5 @@
 package com.leprompt.foundit.data.model
 
-/**
- * Base class laporan. LostReport dan FoundReport berbagi identitas, kategori, lokasi,
- * waktu, dan foto, tetapi punya alur status sendiri dan FoundReport membawa pertanyaan
- * verifikasi. Jawaban pengklaim ada di Claim, bukan di model ini.
- */
 abstract class Report(
     val id: Long,
     val userId: Long,
@@ -19,16 +14,12 @@ abstract class Report(
 ) {
     abstract val type: ReportType
 
-    /** Label status yang ditampilkan ke pengguna. */
     abstract val statusLabel: String
 
-    /** Laporan masih aktif dan layak tampil di feed utama. */
     abstract val isActive: Boolean
 
-    /** Laporan sudah tuntas (dikembalikan). */
     abstract val isResolved: Boolean
 
-    /** Judul singkat: kalimat pertama deskripsi, atau nama kategori. */
     open val title: String
         get() = description.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }
             ?.substringBefore(". ")?.take(60)
@@ -70,9 +61,7 @@ class FoundReport(
     isHidden: Boolean,
     val status: FoundStatus,
     val questions: List<String>,
-    /** Laporan hilang yang dijawab penemu lewat "Saya menemukan barang ini". */
     val linkedReportId: Long? = null,
-    /** Pos tempat barang dititipkan; `null` jika barang disimpan penemu. */
     val storedAt: Building? = null,
 ) : Report(id, userId, ownerName, category, building, description, photoUri, occurredAt, createdAt, isHidden) {
     override val type = ReportType.FOUND
@@ -81,6 +70,5 @@ class FoundReport(
         get() = status == FoundStatus.DITEMUKAN || status == FoundStatus.DALAM_KLAIM
     override val isResolved: Boolean get() = status == FoundStatus.DIKEMBALIKAN
 
-    /** Barang titipan tidak diklaim lewat aplikasi, tetapi diambil langsung di pos. */
     val isClaimable: Boolean get() = status == FoundStatus.DITEMUKAN && storedAt == null
 }

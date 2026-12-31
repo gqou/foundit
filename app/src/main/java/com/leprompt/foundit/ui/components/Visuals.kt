@@ -24,7 +24,6 @@ import com.leprompt.foundit.data.model.LostStatus
 import com.leprompt.foundit.data.model.Report
 import com.leprompt.foundit.ui.theme.FoundIt
 
-/** Ikon garis yang tenang. Kategori dibedakan bentuk ikon, bukan warna — warna disimpan untuk status. */
 val Category.icon: ImageVector
     get() = when (this) {
         Category.ELEKTRONIK -> Icons.Outlined.Headphones
@@ -38,10 +37,6 @@ val Category.icon: ImageVector
         Category.LAINNYA -> Icons.Outlined.Category
     }
 
-/**
- * Warna status punya arti tetap di seluruh aplikasi:
- * terakota = dicari, toska = bisa diklaim, amber = sedang diproses, netral = selesai/ditutup.
- */
 @Composable
 @ReadOnlyComposable
 fun Report.statusColor(): Color = when (this) {

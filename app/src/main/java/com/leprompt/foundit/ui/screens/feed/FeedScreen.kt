@@ -80,7 +80,6 @@ import com.leprompt.foundit.ui.components.icon
 import com.leprompt.foundit.ui.components.pressScale
 import com.leprompt.foundit.ui.theme.FoundIt
 
-/** Lebar minimum satu kartu: HP tegak mendapat satu kolom, landscape dan tablet dua atau lebih. */
 private val MinCardWidth = 340.dp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -351,7 +350,6 @@ fun CategoryChip(category: Category, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Action sheet: pilih jenis laporan. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CreateTypeSheet(onDismiss: () -> Unit, onPick: (ReportType) -> Unit) {

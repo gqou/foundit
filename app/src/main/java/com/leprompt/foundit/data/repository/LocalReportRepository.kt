@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-/** Implementasi #1: menyimpan dan membaca laporan dari Room. */
 class LocalReportRepository(
     private val dao: ReportDao,
     private val userDao: UserDao,
@@ -68,7 +67,6 @@ class LocalReportRepository(
                 ReportType.FOUND -> FoundStatus.DITEMUKAN.name
             },
             linkedReportId = draft.linkedReportId,
-            // Tempat titip selalu diambil dari akun pos, bukan dari isian formulir.
             storedAt = author?.postLocation?.name.takeIf { draft.type == ReportType.FOUND },
         )
         val cleanQuestions = draft.questions

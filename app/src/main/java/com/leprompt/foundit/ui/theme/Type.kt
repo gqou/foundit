@@ -8,7 +8,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.leprompt.foundit.R
 
-/** Plus Jakarta Sans — huruf karya Tokotype (Jakarta). Jelas, hangat, dan punya akar lokal. */
 val Jakarta = FontFamily(
     Font(R.font.jakarta_regular, FontWeight.Normal),
     Font(R.font.jakarta_medium, FontWeight.Medium),
@@ -25,10 +24,6 @@ private fun style(size: Int, line: Int, weight: FontWeight, tracking: Double = 0
     letterSpacing = tracking.sp,
 )
 
-/**
- * Hierarki dibangun dari ukuran dan ketebalan, bukan dari warna atau kotak.
- * Sedikit tingkatan, jarak antartingkat jelas.
- */
 val Typography = Typography(
     displaySmall = style(32, 38, FontWeight.ExtraBold, -0.8),
     headlineLarge = style(30, 36, FontWeight.ExtraBold, -0.8),

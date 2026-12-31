@@ -10,7 +10,6 @@ import com.leprompt.foundit.data.remote.RemoteDataSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Mengisi Room dengan data awal dari [RemoteDataSource] saat aplikasi pertama kali dibuka. */
 class DatabaseSeeder(
     private val db: FoundItDatabase,
     private val remote: RemoteDataSource,

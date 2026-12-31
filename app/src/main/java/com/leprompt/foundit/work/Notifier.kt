@@ -5,10 +5,6 @@ import com.leprompt.foundit.data.prefs.SessionPreferences
 import com.leprompt.foundit.data.repository.NotificationDraft
 import com.leprompt.foundit.data.repository.NotificationRepository
 
-/**
- * Menyimpan notifikasi untuk penerimanya, lalu memunculkan pop-up jika penerima sedang login di
- * perangkat ini dan notifikasi tidak dimatikan. Untuk akun lain, kabarnya menunggu di halaman Notifikasi.
- */
 class Notifier(
     private val context: Context,
     private val notifications: NotificationRepository,

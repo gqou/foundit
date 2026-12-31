@@ -23,10 +23,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
-/** Implementasi #2: data di memori untuk unit test dan Compose Preview. */
 class FakeReportRepository(
     initial: List<Report> = sampleReports(),
-    /** Akun Petugas dan posnya, pengganti tabel users. */
     private val officerPosts: Map<Long, Building> = emptyMap(),
 ) : ReportRepository {
 

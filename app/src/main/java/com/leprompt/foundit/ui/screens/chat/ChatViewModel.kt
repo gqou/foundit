@@ -29,7 +29,6 @@ data class ChatUiState(
     val messages: List<Message> = emptyList(),
 ) {
     val isOpen: Boolean get() = claim?.status == ClaimStatus.DISETUJUI
-    /** Nama lawan bicara — hanya nama depan, tanpa nomor HP atau email. */
     val partnerName: String
         get() = when (me?.id) {
             claim?.claimantId -> "Penemu"

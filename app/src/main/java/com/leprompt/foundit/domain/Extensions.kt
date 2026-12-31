@@ -9,14 +9,12 @@ val CAMPUS_DOMAINS = listOf("students.uii.ac.id", "uii.ac.id")
 
 private val EMAIL_REGEX = Regex("^[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+)$")
 
-/** Extension function: email hanya valid jika berdomain kampus. */
 fun String?.isCampusEmail(): Boolean {
     val domain = this?.trim()?.let { EMAIL_REGEX.matchEntire(it) }?.groupValues?.get(1)
         ?: return false
     return domain.lowercase() in CAMPUS_DOMAINS
 }
 
-/** "rani.pratiwi@students.uii.ac.id" → "Rani Pratiwi". */
 fun String.nameFromEmail(): String =
     substringBefore("@")
         .split('.', '_', '-')
@@ -26,7 +24,6 @@ fun String.nameFromEmail(): String =
 
 private val ID: Locale = Locale.forLanguageTag("id-ID")
 
-/** Waktu relatif ringkas: "Baru saja", "5 mnt", "3 jam", "Kemarin", "12 Des". */
 fun Long.toRelativeTime(now: Long = System.currentTimeMillis()): String {
     val diff = now - this
     return when {

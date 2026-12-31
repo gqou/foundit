@@ -23,7 +23,6 @@ import com.leprompt.foundit.ui.screens.profile.ProfileViewModel
 private val CreationExtras.container: AppContainer
     get() = (requireNotNull(this[APPLICATION_KEY]) as FoundItApplication).container
 
-/** Factory untuk semua ViewModel, menyuntikkan repository dari [AppContainer]. */
 object AppViewModelProvider {
     val Factory: ViewModelProvider.Factory = viewModelFactory {
         initializer { AuthViewModel(container.userRepository, container.seeder) }

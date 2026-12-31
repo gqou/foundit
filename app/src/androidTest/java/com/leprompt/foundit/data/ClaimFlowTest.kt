@@ -34,7 +34,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** Alur klaim dengan Room sungguhan di memori: ajukan, nilai, batal, dan selesai. */
 class ClaimFlowTest {
     private lateinit var db: FoundItDatabase
     private lateinit var reports: LocalReportRepository

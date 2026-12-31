@@ -11,7 +11,6 @@ data class SeedUserDto(
     val name: String,
     val email: String,
     val role: String = "USER",
-    /** Nama Building, hanya untuk akun Petugas. */
     val postLocation: String? = null,
 )
 
@@ -22,7 +21,6 @@ data class SeedReportDto(
     val category: String,
     val building: String,
     val description: String,
-    /** Berapa jam yang lalu barang hilang/ditemukan. */
     val hoursAgo: Int,
     val status: String,
     val questions: List<String> = emptyList(),
@@ -34,15 +32,10 @@ data class SeedPayload(
     val reports: List<SeedReportDto>,
 )
 
-/** Kontrak sumber data remote. Di Fase 2 bisa diganti implementasi Retrofit. */
 interface RemoteDataSource {
     suspend fun fetchSeed(): SeedPayload
 }
 
-/**
- * Sumber data mock: membaca assets/seed_reports.json dengan kotlinx.serialization.
- * Kampus belum punya API, jadi data mock dipakai agar aplikasi bisa didemokan offline.
- */
 class MockRemoteDataSource(private val context: Context) : RemoteDataSource {
     private val json = Json { ignoreUnknownKeys = true }
 

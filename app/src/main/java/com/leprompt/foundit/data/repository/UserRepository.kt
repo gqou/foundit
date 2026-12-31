@@ -23,7 +23,6 @@ sealed interface LoginResult {
 }
 
 interface UserRepository {
-    /** null = belum login. */
     val currentUser: Flow<User?>
     val notificationsEnabled: Flow<Boolean>
     fun observeUsers(): Flow<List<User>>

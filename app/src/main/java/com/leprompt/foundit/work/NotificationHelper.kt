@@ -52,7 +52,6 @@ object NotificationHelper {
         )
     }
 
-    /** Pop-up Android untuk notifikasi yang sudah tersimpan dengan id [notificationId]. */
     fun show(context: Context, notificationId: Long, draft: NotificationDraft) {
         if (!canPost(context)) return
         val id = notificationId.toInt()

@@ -77,7 +77,6 @@ fun LoginScreen(viewModel: AuthViewModel) {
     )
 }
 
-/** Layar login stateless (state hoisting) — dipakai juga oleh LoginScreenTest. */
 @Composable
 fun LoginContent(
     state: LoginUiState,
@@ -189,7 +188,6 @@ fun LoginContent(
     }
 }
 
-/** Logo berupa tipografi: "found" + titik toska — barang yang akhirnya ditemukan. */
 @Composable
 private fun Wordmark() {
     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "foundIt" }) {

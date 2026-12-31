@@ -303,7 +303,6 @@ private fun FlagDialog(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/** @param canMoveToPost barang masih disimpan penemu, jadi alasannya bisa karena dititipkan ke pos. */
 @Composable
 private fun CloseReportDialog(canMoveToPost: Boolean, onSubmit: (CloseReason) -> Unit, onDismiss: () -> Unit) {
     var reason by rememberSaveable { mutableStateOf(CloseReason.OTHER) }
@@ -383,7 +382,6 @@ private fun TitleBlock(report: Report, isOwner: Boolean) {
     }
 }
 
-/** Kartu aksi klaim untuk barang temuan milik orang lain. */
 @Composable
 private fun ClaimAction(
     state: ReportDetailUiState,
@@ -455,7 +453,6 @@ private fun RejectReason(reason: String?) {
     )
 }
 
-/** Tombol di laporan hilang orang lain. Hasilnya laporan temuan yang terhubung ke pemiliknya. */
 @Composable
 private fun FoundThisAction(onFound: () -> Unit) {
     Column(

@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "session")
 
-/** Sesi login dan pengaturan notifikasi, disimpan dengan DataStore Preferences. */
 class SessionPreferences(private val context: Context) {
 
     private object Keys {

@@ -30,15 +30,12 @@ data class CreateReportUiState(
     val photoUri: String? = null,
     val isImportingPhoto: Boolean = false,
     val questions: List<String> = listOf(""),
-    /** Laporan hilang yang sedang dijawab lewat "Saya menemukan barang ini". */
     val answeredLost: LostReport? = null,
-    /** Pos milik akun petugas. Barang yang dicatatnya otomatis berstatus titipan di pos ini. */
     val storedAt: Building? = null,
     val isSaving: Boolean = false,
     val error: String? = null,
     val savedReportId: Long? = null,
 ) {
-    /** Pertanyaan yang akan disimpan. Jika semuanya kosong, dipakai pertanyaan bawaan sesuai kategori. */
     val resolvedQuestions: List<String>
         get() = questions.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
             .ifEmpty { listOfNotNull(category?.defaultQuestion) }
@@ -102,13 +99,11 @@ class CreateReportViewModel(
         if (s.questions.size <= 1) s else s.copy(questions = s.questions.filterIndexed { i, _ -> i != index })
     }
 
-    /** Foto dari kamera sudah tertulis di folder internal. */
     fun onCameraPhoto(fileUri: String) {
         photoStore.delete(_uiState.value.photoUri)
         _uiState.update { it.copy(photoUri = fileUri) }
     }
 
-    /** Foto dari Photo Picker disalin dulu agar Uri tetap bisa dibaca nanti. */
     fun onGalleryPhoto(uri: Uri) {
         _uiState.update { it.copy(isImportingPhoto = true) }
         viewModelScope.launch {

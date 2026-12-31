@@ -72,7 +72,6 @@ fun ClaimScreen(viewModel: ClaimViewModel, onBack: () -> Unit, onDone: () -> Uni
             return@Scaffold
         }
 
-        // Hasil final menggantikan form dengan transisi lembut.
         AnimatedContent(
             targetState = state.form.result,
             transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith fadeOut() },

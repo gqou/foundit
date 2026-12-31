@@ -15,7 +15,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Menguji filter feed memakai FakeReportRepository (implementasi #2 ReportRepository). */
 class FeedFilterTest {
     private val now = System.currentTimeMillis()
 

@@ -34,10 +34,6 @@ import com.leprompt.foundit.data.model.ClaimStatus
 import com.leprompt.foundit.domain.toRelativeTime
 import com.leprompt.foundit.ui.theme.FoundIt
 
-/**
- * Kartu klaim. Untuk penemu: tampilkan jawaban + tombol Benar/Tidak.
- * Untuk pengklaim: status, jawabannya sendiri, dan alasan jika ditolak.
- */
 @Composable
 fun ClaimCard(
     claim: Claim,

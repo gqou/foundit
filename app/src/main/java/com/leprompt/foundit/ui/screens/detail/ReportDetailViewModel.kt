@@ -43,7 +43,6 @@ data class ReportDetailUiState(
 ) {
     val isOwner: Boolean get() = report?.isOwnedBy(viewer?.id) == true
     val isAdmin: Boolean get() = viewer?.isAdmin == true
-    /** Hanya pos yang menyimpan barang yang bisa menyerahkannya. */
     val canHandOver: Boolean
         get() = (report as? FoundReport)?.storedAt?.let { it == viewer?.postLocation } == true
 }
@@ -67,7 +66,6 @@ class ReportDetailViewModel(
     private val isHandingOver = MutableStateFlow(false)
 
     init {
-        // Membuka laporan berarti notifikasinya sudah dilihat, termasuk yang dibuka dari pop-up.
         viewModelScope.launch { users.currentUser.first()?.let { notifications.markReportRead(it.id, reportId) } }
     }
 
@@ -81,7 +79,6 @@ class ReportDetailViewModel(
         u?.let { claims.observeAttempt(reportId, it.id) } ?: flowOf(null)
     }
 
-    /** Jawaban klaim hanya dimuat untuk penemu dan admin. */
     private val claimsFlow = combine(reportFlow, users.currentUser) { r, u -> r to u }
         .flatMapLatest { (r, u) ->
             val canSee = r != null && u != null && (r.userId == u.id || u.isAdmin)

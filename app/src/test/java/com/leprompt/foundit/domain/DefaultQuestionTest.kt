@@ -9,7 +9,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Menguji pertanyaan bawaan per kategori di formulir laporan temuan. */
 class DefaultQuestionTest {
     private fun form(category: Category?, vararg questions: String) = CreateReportUiState(
         type = ReportType.FOUND, description = "Barang", category = category,

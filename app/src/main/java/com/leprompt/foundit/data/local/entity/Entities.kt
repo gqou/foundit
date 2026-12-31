@@ -16,7 +16,6 @@ data class UserEntity(
     val email: String,
     val role: UserRole = UserRole.USER,
     val isBlocked: Boolean = false,
-    /** Nama Building untuk akun Petugas. */
     val postLocation: String? = null,
 )
 
@@ -38,16 +37,13 @@ data class ReportEntity(
     val building: String,
     val occurredAt: Long,
     val createdAt: Long,
-    /** Nama dari LostStatus atau FoundStatus, tergantung [type]. */
     val status: String,
     val isHidden: Boolean = false,
     val linkedReportId: Long? = null,
     val resolvedAt: Long? = null,
-    /** Nama Building tempat titip; NULL jika barang disimpan penemu. */
     val storedAt: String? = null,
 )
 
-/** Pertanyaan untuk pengklaim. Jawabannya dinilai penemu, jadi tidak disimpan di sini. */
 @Entity(
     tableName = "verification_questions",
     foreignKeys = [ForeignKey(
@@ -131,7 +127,6 @@ data class ModerationFlagEntity(
     val createdAt: Long,
 )
 
-/** Penyerahan barang titipan di pos. HandoverEntity tidak dipakai karena selalu terhubung ke klaim. */
 @Entity(
     tableName = "pickups",
     foreignKeys = [ForeignKey(
@@ -143,9 +138,7 @@ data class ModerationFlagEntity(
 data class PickupEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val reportId: Long,
-    /** Akun pos yang menyerahkan. */
     val officerId: Long,
-    /** Nama satpam yang bertugas. */
     val officerName: String,
     val receiverName: String?,
     val receiverIdNumber: String?,
@@ -162,7 +155,6 @@ data class PickupEntity(
 )
 data class NotificationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    /** Penerima notifikasi. */
     val userId: Long,
     val type: NotificationType,
     val title: String,
@@ -173,7 +165,6 @@ data class NotificationEntity(
     val isRead: Boolean = false,
 )
 
-/** Hasil JOIN laporan + nama pemilik + daftar pertanyaan (tanpa jawaban). */
 data class ReportWithOwner(
     val id: Long,
     val userId: Long,
@@ -189,7 +180,6 @@ data class ReportWithOwner(
     val isHidden: Boolean,
     val linkedReportId: Long?,
     val storedAt: String?,
-    /** Teks pertanyaan dipisah karakter US (\u001F); NULL jika tidak ada. */
     val questions: String?,
 )
 

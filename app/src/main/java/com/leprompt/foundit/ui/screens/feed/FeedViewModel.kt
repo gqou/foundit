@@ -32,7 +32,6 @@ data class FeedFilter(
     val building: Building? = null,
     val dateRange: DateRange = DateRange.ALL,
 ) {
-    /** Jumlah filter lanjutan yang aktif (untuk lencana di ikon filter). */
     val advancedCount: Int
         get() = listOf(
             status != StatusFilter.ACTIVE,
@@ -89,7 +88,6 @@ class FeedViewModel(
     fun resetAdvanced() = filter.update { FeedFilter(type = it.type, query = it.query) }
 
     companion object {
-        /** Semua filter diterapkan bersamaan — fungsi murni agar mudah diuji. */
         fun applyFilter(list: List<Report>, f: FeedFilter, now: Long = System.currentTimeMillis()): List<Report> {
             val minTime = f.dateRange.days?.let { now - TimeUnit.DAYS.toMillis(it.toLong()) }
             val q = f.query.trim().lowercase()

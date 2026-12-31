@@ -18,7 +18,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.leprompt.foundit.ui.theme.FoundIt
 
-/** Kolom teks polos untuk dipakai di dalam GroupedSection, seperti form di Settings iOS. */
 @Composable
 fun FormTextField(
     value: String,

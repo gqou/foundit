@@ -75,16 +75,6 @@ import com.leprompt.foundit.data.model.Report
 import com.leprompt.foundit.domain.toRelativeTime
 import com.leprompt.foundit.ui.theme.FoundIt
 
-/*
- * Bahasa visual foundIt:
- * - Hierarki dari tipografi dan ruang, bukan dari garis, bayangan, atau warna.
- * - Satu aksi utama per layar (tombol toska); aksi lain netral.
- * - Gerak hanya untuk menjelaskan sebab-akibat (tekan → mengecil, pilih → indikator bergeser).
- */
-
-/* ---------- Interaksi ---------- */
-
-/** Umpan balik sentuh: elemen sedikit mengecil dengan pegas, lalu kembali. */
 fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Float = 0.97f): Modifier = composed {
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -95,9 +85,6 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Flo
     graphicsLayer { scaleX = scale; scaleY = scale }
 }
 
-/* ---------- Tombol ---------- */
-
-/** Aksi utama. Cukup satu per layar. */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -138,7 +125,6 @@ fun PrimaryButton(
     }
 }
 
-/** Aksi sekunder: latar lembut, tidak bersaing dengan aksi utama. */
 @Composable
 fun TintedButton(
     text: String,
@@ -167,9 +153,6 @@ fun TintedButton(
     }
 }
 
-/* ---------- Pilihan segmen ---------- */
-
-/** Pilihan eksklusif dengan indikator yang bergeser — menjelaskan perpindahan, bukan hiasan. */
 @Composable
 fun SegmentedControl(
     options: List<String>,
@@ -225,8 +208,6 @@ fun SegmentedControl(
         }
     }
 }
-
-/* ---------- Kelompok informasi ---------- */
 
 @Composable
 fun GroupedSection(
@@ -310,7 +291,6 @@ fun GroupedRow(
     }
 }
 
-/** Pemisah tipis, sejajar dengan teks agar ritme vertikal tetap rapi. */
 @Composable
 fun RowDivider(startIndent: Dp = 18.dp) {
     HorizontalDivider(
@@ -319,8 +299,6 @@ fun RowDivider(startIndent: Dp = 18.dp) {
         color = FoundIt.colors.separator.copy(alpha = 0.7f),
     )
 }
-
-/* ---------- Gambar & penanda ---------- */
 
 @Composable
 fun CategoryTile(category: Category, size: Dp, modifier: Modifier = Modifier, corner: Dp = size / 3.5f) {
@@ -336,7 +314,6 @@ fun CategoryTile(category: Category, size: Dp, modifier: Modifier = Modifier, co
     }
 }
 
-/** Foto laporan bila ada — konten adalah pahlawannya; jika tidak, ikon kategori. */
 @Composable
 fun ReportThumbnail(report: Report, size: Dp, modifier: Modifier = Modifier) {
     val photo = report.photoUri
@@ -352,10 +329,6 @@ fun ReportThumbnail(report: Report, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Penanda status: titik berwarna + teks. Tanpa latar, agar tidak berteriak.
- * [filled] dipakai hanya di atas foto supaya tetap terbaca.
- */
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier, filled: Boolean = false) {
     if (filled) {
@@ -393,9 +366,6 @@ fun Avatar(initials: String, size: Dp = 40.dp, color: Color = MaterialTheme.colo
     }
 }
 
-/* ---------- Kartu laporan ---------- */
-
-/** Kartu laporan berbasis [Card] Material 3: sudut, warna, dan umpan balik sentuh mengikuti tema. */
 @Composable
 fun ReportCard(report: Report, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
@@ -430,8 +400,6 @@ fun ReportCard(report: Report, onClick: () -> Unit, modifier: Modifier = Modifie
         }
     }
 }
-
-/* ---------- Pencarian ---------- */
 
 @Composable
 fun SearchField(
@@ -473,9 +441,6 @@ fun SearchField(
     }
 }
 
-/* ---------- Keadaan kosong ---------- */
-
-/** Keadaan kosong tetap memberi arah: apa artinya, dan apa yang bisa dilakukan. */
 @Composable
 fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modifier = Modifier) {
     Column(
@@ -493,9 +458,6 @@ fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modi
     }
 }
 
-/* ---------- App bar ---------- */
-
-/** App bar standar Android: panah kembali, atau ✕ untuk layar yang bersifat tugas (modal). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NavBar(

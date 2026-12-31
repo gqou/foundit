@@ -22,7 +22,6 @@ import java.util.concurrent.TimeUnit
 
 private val Context.container get() = (applicationContext as FoundItApplication).container
 
-/** Mencocokkan laporan baru dengan laporan berlawanan, lalu mengabari pemilik barang hilang. */
 class MatchingWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val reportId = inputData.getLong(KEY_REPORT_ID, -1L).takeIf { it > 0 } ?: return Result.failure()
@@ -42,7 +41,6 @@ class MatchingWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 }
 
-/** Memberi tahu penemu bahwa ada klaim yang perlu dicek. */
 class ClaimNoticeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val claimId = inputData.getLong(KEY_CLAIM_ID, -1L).takeIf { it > 0 } ?: return Result.failure()
@@ -64,7 +62,6 @@ class ClaimNoticeWorker(context: Context, params: WorkerParameters) : CoroutineW
     }
 }
 
-/** Mengingatkan pemilik menutup laporan kehilangannya setelah barang yang cocok dikembalikan. */
 class CloseReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val foundId = inputData.getLong(KEY_FOUND_ID, -1L).takeIf { it > 0 } ?: return Result.failure()
@@ -90,7 +87,6 @@ class CloseReminderWorker(context: Context, params: WorkerParameters) : Coroutin
     }
 }
 
-/** Pengingat untuk klaim yang sudah disetujui tetapi tanpa aktivitas selama 30 hari. Diulang paling cepat 30 hari lagi. */
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val container = applicationContext.container
@@ -110,7 +106,6 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 }
 
-/** Retensi data: hapus chat, foto, dan identitas pengambil 90 hari setelah kasus selesai, serta notifikasi lama. */
 class CleanupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = runCatching {
         val db = applicationContext.container.database
@@ -135,7 +130,6 @@ class WorkScheduler(private val context: Context) {
     fun scheduleClaimNotice(claimId: Long) =
         enqueueOnce<ClaimNoticeWorker>(workDataOf(ClaimNoticeWorker.KEY_CLAIM_ID to claimId))
 
-    /** @param ownerId penerima barang dari jalur klaim, atau `null` untuk barang titipan. */
     fun scheduleCloseReminder(foundReportId: Long, ownerId: Long? = null) =
         enqueueOnce<CloseReminderWorker>(
             workDataOf(CloseReminderWorker.KEY_FOUND_ID to foundReportId, CloseReminderWorker.KEY_OWNER_ID to (ownerId ?: -1L))

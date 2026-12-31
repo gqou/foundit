@@ -311,7 +311,6 @@ private fun OccurredTimeDialog(occurredAt: Long, onPick: (Long) -> Unit, onDismi
     )
 }
 
-/** Gabungkan tanggal dari DatePicker (UTC) dengan jam yang sudah dipilih. */
 private fun mergeDate(current: Long, pickedUtc: Long): Long {
     val utc = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = pickedUtc }
     return Calendar.getInstance().apply {

@@ -30,7 +30,6 @@ internal fun UserEntity.toModel() = User(
     postLocation = postLocation.takeIf { role == UserRole.PETUGAS }.toBuilding(),
 )
 
-/** Lokasi opsional: nama yang kosong atau tidak dikenal menjadi `null`, bukan lokasi bawaan. */
 internal fun String?.toBuilding(): Building? = Building.entries.firstOrNull { it.name == this }
 
 internal fun NotificationEntity.toModel() =
@@ -59,9 +58,6 @@ internal fun ReportWithOwner.toModel(): Report = when (type) {
     )
 }
 
-/**
- * @param revealAnswers jawaban hanya dibuka untuk penemu, admin, dan pengklaim itu sendiri.
- */
 internal fun ClaimRow.toModel(revealAnswers: Boolean): Claim {
     val handover = handoverId?.let {
         Handover(

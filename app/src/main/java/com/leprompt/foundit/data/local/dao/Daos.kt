@@ -104,7 +104,6 @@ interface ReportDao {
     @Query("UPDATE reports SET linkedReportId = :linkedId WHERE id = :id")
     suspend fun setLinked(id: Long, linkedId: Long?)
 
-    /** Klaim yang masih menunggu ikut ditutup, tanpa mengurangi jatah pengajuan. */
     @Query(
         """UPDATE claims SET status = 'DITOLAK', rejectReason = :reason,
            attemptCount = MAX(attemptCount - 1, 0), updatedAt = :now
@@ -118,14 +117,12 @@ interface ReportDao {
     @Query("SELECT * FROM pickups WHERE reportId = :reportId")
     fun observePickup(reportId: Long): Flow<PickupEntity?>
 
-    /** Catatan penyerahan dan status laporan disimpan sekaligus. */
     @Transaction
     suspend fun completePickup(pickup: PickupEntity, status: String) {
         insertPickup(pickup)
         updateStatus(pickup.reportId, status, pickup.pickedUpAt)
     }
 
-    /** Retensi: hapus identitas pengambil yang diserahkan sebelum [before]. */
     @Query("UPDATE pickups SET receiverName = NULL, receiverIdNumber = NULL WHERE pickedUpAt < :before")
     suspend fun clearExpiredReceivers(before: Long): Int
 
@@ -147,7 +144,6 @@ interface ReportDao {
     @Query("DELETE FROM moderation_flags WHERE reportId = :reportId")
     suspend fun clearFlags(reportId: Long)
 
-    /** Retensi: kosongkan foto laporan yang selesai sebelum [before]. */
     @Query("SELECT photoUri FROM reports WHERE resolvedAt IS NOT NULL AND resolvedAt < :before AND photoUri IS NOT NULL")
     suspend fun expiredPhotos(before: Long): List<String>
 
@@ -202,7 +198,6 @@ interface ClaimDao {
     @Update
     suspend fun updateHandover(handover: HandoverEntity)
 
-    /** Klaim disetujui yang serah terimanya belum tuntas dan tidak ada aktivitas sejak [before]. */
     @Query(
         """SELECT c.* FROM claims c LEFT JOIN handovers h ON h.claimId = c.id
            WHERE c.status = 'DISETUJUI' AND (h.completedAt IS NULL)

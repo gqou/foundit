@@ -4,12 +4,9 @@ import com.leprompt.foundit.data.model.FoundReport
 import com.leprompt.foundit.data.model.LostReport
 import com.leprompt.foundit.data.model.Report
 
-/** Kabar kecocokan untuk satu pemilik barang hilang. */
 data class MatchNotice(val recipientId: Long, val foundReportId: Long, val title: String, val body: String)
 
-/** Menentukan siapa yang dikabari saat ada laporan cocok. Penerimanya selalu pemilik laporan hilang. */
 object MatchNotices {
-    /** @param matches hasil [ReportMatcher.findMatches], yang paling cocok lebih dulu. */
     fun plan(report: Report, matches: List<Report>): List<MatchNotice> = when (report) {
         is LostReport -> matches.filterIsInstance<FoundReport>().let { found ->
             listOfNotNull(found.firstOrNull()?.let { notice(report, it, others = found.size - 1) })

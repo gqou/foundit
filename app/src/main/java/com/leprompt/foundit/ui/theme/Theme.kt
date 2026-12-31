@@ -78,7 +78,6 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-/** Tema foundIt. Dynamic color sengaja dimatikan agar identitas visual konsisten. */
 @Composable
 fun FoundItTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -94,7 +93,6 @@ fun FoundItTheme(
     }
 }
 
-/** Akses singkat: `FoundIt.colors.danger`. */
 object FoundIt {
     val colors: FoundItColors
         @Composable @ReadOnlyComposable get() = LocalFoundItColors.current

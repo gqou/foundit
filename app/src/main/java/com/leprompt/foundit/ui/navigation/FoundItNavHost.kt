@@ -94,8 +94,6 @@ private val TABS = listOf(
 private const val MOTION_MS = 300
 private val easing = FastOutSlowInEasing
 
-// "Shared axis" Material: layar baru bergeser sedikit + memudar — cukup untuk memberi tahu arah,
-// tanpa animasi yang mencuri perhatian.
 private val push: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
     if (initialState.isTab() && targetState.isTab()) fadeIn(tween(180))
     else slideInHorizontally(tween(MOTION_MS, easing = easing)) { it / 8 } + fadeIn(tween(MOTION_MS))
@@ -123,7 +121,6 @@ fun FoundItApp(authViewModel: AuthViewModel) {
     val navController = rememberNavController()
     val startRoute = remember { if (session == SessionState.LOGGED_IN) Screen.Feed.route else Screen.Login.route }
 
-    // Reaksi terhadap perubahan sesi (login, logout, ganti akun diblokir).
     LaunchedEffect(session) {
         val current = navController.currentBackStackEntry?.destination?.route
         when {
@@ -275,7 +272,6 @@ private fun FoundItNavHost(
     }
 }
 
-/** Navigation bar Material: tiga tujuan utama, ikon terisi saat aktif. */
 @Composable
 private fun TabBar(tabs: List<Tab>, currentRoute: String?, onSelect: (Screen) -> Unit, modifier: Modifier = Modifier) {
     NavigationBar(

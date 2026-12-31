@@ -20,7 +20,6 @@ import com.leprompt.foundit.data.repository.UserRepository
 import com.leprompt.foundit.work.NotificationHelper
 import com.leprompt.foundit.work.WorkScheduler
 
-/** Dependency injection manual: satu tempat untuk membuat repository dan sumber data. */
 class AppContainer(context: Context) {
     val database: FoundItDatabase = FoundItDatabase.get(context)
     val session = SessionPreferences(context)
