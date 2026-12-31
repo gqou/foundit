@@ -3,6 +3,7 @@ package com.leprompt.foundit.ui.screens.feed
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -42,12 +43,12 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -92,7 +93,7 @@ fun FeedScreen(
     onOpenNotifications: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showCreateSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -100,8 +101,17 @@ fun FeedScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            LargeTopAppBar(
-                title = { Text("Temukan") },
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(state.user?.let { "Halo, ${it.firstName}" } ?: "Temukan", style = MaterialTheme.typography.titleLarge)
+                        if (state.user != null) Text(
+                            "${state.totalActive} laporan aktif di kampus",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FoundIt.colors.secondaryLabel,
+                        )
+                    }
+                },
                 actions = {
                     IconButton(onClick = onOpenNotifications) {
                         BadgedBox(badge = {
@@ -112,11 +122,6 @@ fun FeedScreen(
                                 contentDescription = if (state.unreadCount > 0) "Notifikasi, ${state.unreadCount} belum dibaca" else "Notifikasi",
                             )
                         }
-                    }
-                    IconButton(onClick = { showFilters = true }) {
-                        BadgedBox(badge = {
-                            if (state.filter.advancedCount > 0) Badge { Text("${state.filter.advancedCount}") }
-                        }) { Icon(Icons.Rounded.Tune, contentDescription = "Filter") }
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -146,18 +151,19 @@ fun FeedScreen(
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    state.user?.let {
-                        Text(
-                            "Halo, ${it.firstName}. Ada ${state.totalActive} laporan aktif di kampus.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = FoundIt.colors.secondaryLabel,
+                    Row(
+                        Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SearchField(
+                            value = state.filter.query,
+                            onValueChange = viewModel::onQueryChange,
+                            placeholder = "Cari barang atau lokasi",
+                            modifier = Modifier.weight(1f),
                         )
+                        FilterButton(state.filter.advancedCount, onClick = { showFilters = true })
                     }
-                    SearchField(
-                        value = state.filter.query,
-                        onValueChange = viewModel::onQueryChange,
-                        placeholder = "Cari barang, kategori, atau lokasi",
-                    )
                     val typeIndex = when (state.filter.type) { null -> 0; ReportType.LOST -> 1; ReportType.FOUND -> 2 }
                     SegmentedControl(
                         options = listOf("Semua", "Hilang", "Temuan"),
@@ -201,6 +207,26 @@ fun FeedScreen(
             onDismiss = { showCreateSheet = false },
             onPick = { showCreateSheet = false; onCreate(it) },
         )
+    }
+}
+
+@Composable
+private fun FilterButton(activeCount: Int, onClick: () -> Unit) {
+    BadgedBox(badge = { if (activeCount > 0) Badge { Text("$activeCount") } }) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, FoundIt.colors.separator, CircleShape),
+        ) {
+            Icon(
+                Icons.Rounded.Tune,
+                contentDescription = if (activeCount > 0) "Filter, $activeCount aktif" else "Filter",
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 

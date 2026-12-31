@@ -6,12 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,12 +28,14 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
@@ -58,15 +63,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.leprompt.foundit.data.model.Category
 import com.leprompt.foundit.data.model.Claim
 import com.leprompt.foundit.data.model.ClaimStatus
 import com.leprompt.foundit.data.model.FoundReport
 import com.leprompt.foundit.data.model.FoundStatus
-import com.leprompt.foundit.data.model.LostReport
 import com.leprompt.foundit.data.model.Report
 import com.leprompt.foundit.domain.ClaimRules
 import com.leprompt.foundit.domain.toFullDate
 import com.leprompt.foundit.domain.toRelativeTime
+import com.leprompt.foundit.ui.components.CategoryTile
 import com.leprompt.foundit.ui.components.ClaimCard
 import com.leprompt.foundit.ui.components.EmptyState
 import com.leprompt.foundit.ui.components.GroupedRow
@@ -79,6 +85,7 @@ import com.leprompt.foundit.ui.components.RowDivider
 import com.leprompt.foundit.ui.components.StatusPill
 import com.leprompt.foundit.ui.components.TintedButton
 import com.leprompt.foundit.ui.components.icon
+import com.leprompt.foundit.ui.components.typeColor
 import com.leprompt.foundit.ui.theme.FoundIt
 
 private val FLAG_REASONS = listOf("Spam atau iklan", "Informasi palsu", "Mengandung data pribadi", "Konten tidak pantas")
@@ -108,6 +115,14 @@ fun ReportDetailScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            val report = state.report
+            when {
+                report == null || state.isLoading -> Unit
+                state.canSubmitClaim -> BottomAction("Ini milik saya", onClick = { onClaim(report.id) })
+                state.canAnswerLost -> BottomAction("Saya menemukan barang ini", onClick = { onFound(report.id) })
+            }
+        },
         topBar = {
             NavBar(
                 title = state.report?.type?.let { "Barang ${it.label.lowercase()}" } ?: "",
@@ -138,26 +153,27 @@ fun ReportDetailScreen(
                 Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                Hero(report)
+                report.photoUri?.let { Hero(it, report.category) }
                 TitleBlock(report, state.isOwner)
+
+                report.details?.let { details ->
+                    GroupedSection(header = "Deskripsi") {
+                        Text(details, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
+                    }
+                }
+
                 val storedAt = (report as? FoundReport)?.storedAt
                 if (report is FoundReport && storedAt != null) {
                     StoredItemAction(report, storedAt, state.canHandOver, onHandOver = { showPickup = true })
                 } else ClaimAction(
-                    state, onClaim = { onClaim(report.id) }, onChat = onChat, onHandover = onHandover,
+                    state, onChat = onChat, onHandover = onHandover,
                     onReportToAdmin = { viewModel.flag(LIMIT_FLAG_REASON) },
                 )
-                if (report is LostReport && report.isActive && state.viewer != null && !state.isOwner && !state.isAdmin) {
-                    FoundThisAction(onFound = { onFound(report.id) })
-                }
+                if (state.canAnswerLost) FoundThisInfo()
 
                 state.pickup?.let { PickupSection(it) }
 
                 InfoSection(report, isOwner = state.isOwner)
-
-                GroupedSection(header = "Deskripsi") {
-                    Text(report.description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
-                }
 
                 if (state.isOwner && report is FoundReport && storedAt == null) {
                     IncomingClaims(
@@ -174,14 +190,6 @@ fun ReportDetailScreen(
                         }
                     }
                 }
-
-                Text(
-                    "Diunggah ${report.createdAt.toRelativeTime()}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = FoundIt.colors.secondaryLabel,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
             }
         }
     }
@@ -232,18 +240,10 @@ private fun InfoSection(report: Report, isOwner: Boolean) {
     val storedAt = (report as? FoundReport)?.storedAt
     GroupedSection(header = "Detail") {
         GroupedRow("Kategori", icon = report.category.icon, value = report.category.label)
-        RowDivider(60.dp)
-        GroupedRow("Lokasi", icon = Icons.Rounded.Place, value = report.building.label)
         if (storedAt != null) {
             RowDivider(60.dp)
             GroupedRow("Dititipkan di", icon = Icons.Rounded.LocalPolice, value = storedAt.label)
         }
-        RowDivider(60.dp)
-        GroupedRow(
-            if (report is FoundReport) "Ditemukan" else "Hilang sejak",
-            icon = Icons.Rounded.AccessTime,
-            subtitle = report.occurredAt.toFullDate(),
-        )
         RowDivider(60.dp)
         GroupedRow(
             "Dilaporkan oleh", icon = Icons.Rounded.Person,
@@ -253,6 +253,8 @@ private fun InfoSection(report: Report, isOwner: Boolean) {
                 else -> report.ownerName.substringBefore(" ")
             },
         )
+        RowDivider(60.dp)
+        GroupedRow("Diunggah", icon = Icons.Rounded.Upload, value = report.createdAt.toRelativeTime())
     }
 }
 
@@ -345,47 +347,50 @@ private fun SectionHeader(text: String) = Text(
 )
 
 @Composable
-private fun Hero(report: Report) {
-    val shape = RoundedCornerShape(22.dp)
-    val photo = report.photoUri
-    Box(
-        Modifier
+private fun Hero(photoUri: String, category: Category) {
+    AsyncImage(
+        model = photoUri,
+        contentDescription = "Foto ${category.label}",
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .aspectRatio(16f / 10f)
-            .clip(shape)
+            .clip(RoundedCornerShape(22.dp))
             .background(FoundIt.colors.fill),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (photo != null) {
-            AsyncImage(
-                model = photo, contentDescription = "Foto ${report.category.label}",
-                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Icon(report.category.icon, contentDescription = report.category.label, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.size(72.dp))
-        }
-        if (report.isHidden) {
-            Pill("Disembunyikan", FoundIt.colors.secondaryLabel, Modifier.align(Alignment.TopStart).padding(12.dp), filled = true)
+    )
+}
+
+@Composable
+private fun TitleBlock(report: Report, isOwner: Boolean) {
+    Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (report.photoUri == null) CategoryTile(report.category, 64.dp, accent = report.typeColor())
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                StatusPill(report)
+                if (isOwner) Pill("Laporanmu", MaterialTheme.colorScheme.primary)
+                if (report.isHidden) Pill("Disembunyikan", FoundIt.colors.secondaryLabel)
+            }
+            Text(report.title, style = MaterialTheme.typography.headlineSmall)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MetaLine(Icons.Rounded.Place, report.building.label)
+                MetaLine(Icons.Rounded.AccessTime, report.occurredAt.toFullDate())
+            }
         }
     }
 }
 
 @Composable
-private fun TitleBlock(report: Report, isOwner: Boolean) {
-    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusPill(report)
-            if (isOwner) Pill("Laporanmu", MaterialTheme.colorScheme.primary)
-        }
-        Text(report.title, style = MaterialTheme.typography.headlineMedium)
+private fun MetaLine(icon: ImageVector, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(icon, contentDescription = null, tint = FoundIt.colors.secondaryLabel, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = FoundIt.colors.secondaryLabel)
     }
 }
 
 @Composable
 private fun ClaimAction(
     state: ReportDetailUiState,
-    onClaim: () -> Unit,
     onChat: (Long) -> Unit,
     onHandover: (Long) -> Unit,
     onReportToAdmin: () -> Unit,
@@ -437,8 +442,6 @@ private fun ClaimAction(
                     "Jawab ${report.questions.size} pertanyaan, lalu penemu mengecek jawabanmu. Sisa pengajuan: $left dari ${ClaimRules.MAX_ATTEMPTS}.",
                     style = MaterialTheme.typography.bodyMedium, color = FoundIt.colors.secondaryLabel,
                 )
-                Spacer(Modifier.height(2.dp))
-                PrimaryButton("Ini milik saya", onClick = onClaim)
             }
             else -> Text("Laporan ini sudah ditutup.", style = MaterialTheme.typography.bodyMedium, color = FoundIt.colors.secondaryLabel)
         }
@@ -454,7 +457,7 @@ private fun RejectReason(reason: String?) {
 }
 
 @Composable
-private fun FoundThisAction(onFound: () -> Unit) {
+private fun FoundThisInfo() {
     Column(
         Modifier
             .padding(horizontal = 16.dp)
@@ -469,6 +472,16 @@ private fun FoundThisAction(onFound: () -> Unit) {
             "Buat laporan temuan supaya pemiliknya langsung dikabari. Kamu tetap bisa mengecek kepemilikannya sebelum menyerahkan barang.",
             style = MaterialTheme.typography.bodyMedium, color = FoundIt.colors.secondaryLabel,
         )
-        PrimaryButton("Saya menemukan barang ini", onClick = onFound)
+    }
+}
+
+@Composable
+private fun BottomAction(text: String, onClick: () -> Unit) {
+    Column(Modifier.background(MaterialTheme.colorScheme.background)) {
+        HorizontalDivider(color = FoundIt.colors.separator)
+        PrimaryButton(
+            text, onClick = onClick,
+            modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+        )
     }
 }

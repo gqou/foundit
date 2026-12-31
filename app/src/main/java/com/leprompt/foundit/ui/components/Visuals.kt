@@ -54,6 +54,14 @@ fun Report.statusColor(): Color = when (this) {
 
 @Composable
 @ReadOnlyComposable
+fun Report.typeColor(): Color? = when {
+    !isActive -> null
+    this is LostReport -> FoundIt.colors.danger
+    else -> MaterialTheme.colorScheme.primary
+}
+
+@Composable
+@ReadOnlyComposable
 fun ClaimStatus.color(): Color = when (this) {
     ClaimStatus.MENUNGGU -> FoundIt.colors.warning
     ClaimStatus.DISETUJUI -> FoundIt.colors.success

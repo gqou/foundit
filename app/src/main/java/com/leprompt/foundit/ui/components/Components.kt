@@ -267,7 +267,7 @@ fun GroupedRow(
             Icon(it, contentDescription = null, tint = FoundIt.colors.secondaryLabel, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(16.dp))
         }
-        Column(Modifier.weight(1f)) {
+        Column(if (value == null) Modifier.weight(1f) else Modifier) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
             subtitle?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = FoundIt.colors.secondaryLabel)
@@ -276,8 +276,8 @@ fun GroupedRow(
         value?.let {
             Text(
                 it, style = MaterialTheme.typography.bodyMedium, color = FoundIt.colors.secondaryLabel,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 12.dp).weight(1f, fill = false),
+                textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 16.dp).weight(1f),
             )
         }
         trailing?.invoke(this)
@@ -301,14 +301,14 @@ fun RowDivider(startIndent: Dp = 18.dp) {
 }
 
 @Composable
-fun CategoryTile(category: Category, size: Dp, modifier: Modifier = Modifier, corner: Dp = size / 3.5f) {
+fun CategoryTile(category: Category, size: Dp, modifier: Modifier = Modifier, corner: Dp = size / 3.5f, accent: Color? = null) {
     Box(
-        modifier.size(size).clip(RoundedCornerShape(corner)).background(FoundIt.colors.fill),
+        modifier.size(size).clip(RoundedCornerShape(corner)).background(accent?.copy(alpha = 0.12f) ?: FoundIt.colors.fill),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             category.icon, contentDescription = category.label,
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+            tint = accent ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
             modifier = Modifier.size(size * 0.44f),
         )
     }
@@ -325,26 +325,16 @@ fun ReportThumbnail(report: Report, size: Dp, modifier: Modifier = Modifier) {
             modifier = modifier.size(size).clip(RoundedCornerShape(size / 3.5f)).background(FoundIt.colors.fill),
         )
     } else {
-        CategoryTile(report.category, size, modifier)
+        CategoryTile(report.category, size, modifier, accent = report.typeColor())
     }
 }
 
 @Composable
-fun Pill(text: String, color: Color, modifier: Modifier = Modifier, filled: Boolean = false) {
-    if (filled) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White,
-            maxLines = 1,
-            modifier = modifier.clip(CircleShape).background(color).padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    } else {
-        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(color))
-            Spacer(Modifier.width(6.dp))
-            Text(text, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
-        }
+fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
     }
 }
 
@@ -389,13 +379,21 @@ fun ReportCard(report: Report, onClick: () -> Unit, modifier: Modifier = Modifie
             ReportThumbnail(report, 68.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(report.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusPill(report)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        report.createdAt.toRelativeTime(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FoundIt.colors.secondaryLabel, maxLines = 1,
+                    )
+                }
+                Text(report.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${report.building.label} · ${report.createdAt.toRelativeTime()}",
+                    report.building.label,
                     style = MaterialTheme.typography.bodySmall,
                     color = FoundIt.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                StatusPill(report, Modifier.padding(top = 2.dp))
             }
         }
     }

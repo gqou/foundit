@@ -360,7 +360,13 @@ private fun PhotoSection(
     }
 
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(
+        Text(
+            "Foto (opsional)",
+            style = MaterialTheme.typography.labelMedium,
+            color = FoundIt.colors.secondaryLabel,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+        if (importing || photoUri != null) Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 10f)
@@ -368,26 +374,19 @@ private fun PhotoSection(
                 .background(MaterialTheme.colorScheme.surface),
             contentAlignment = Alignment.Center,
         ) {
-            when {
-                importing -> CircularProgressIndicator()
-                photoUri != null -> {
-                    AsyncImage(
-                        model = photoUri,
-                        contentDescription = "Foto barang yang dipilih",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    IconButton(
-                        onClick = onRemove,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-                            .size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
-                    ) { Icon(Icons.Rounded.Close, contentDescription = "Hapus foto", tint = Color.White) }
-                }
-                else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = FoundIt.colors.secondaryLabel.copy(alpha = 0.5f), modifier = Modifier.size(40.dp))
-                    Spacer(Modifier.height(6.dp))
-                    Text("Foto opsional", style = MaterialTheme.typography.bodyMedium, color = FoundIt.colors.secondaryLabel)
-                }
+            if (importing) CircularProgressIndicator()
+            else {
+                AsyncImage(
+                    model = photoUri,
+                    contentDescription = "Foto barang yang dipilih",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                        .size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
+                ) { Icon(Icons.Rounded.Close, contentDescription = "Hapus foto", tint = Color.White) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

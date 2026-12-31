@@ -12,6 +12,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.leprompt.foundit.data.model.Claim
+import com.leprompt.foundit.data.model.ClaimStatus
+import com.leprompt.foundit.data.model.LostReport
 import com.leprompt.foundit.data.model.Report
 import com.leprompt.foundit.data.model.User
 import com.leprompt.foundit.data.repository.AttemptInfo
@@ -45,6 +47,11 @@ data class ReportDetailUiState(
     val isAdmin: Boolean get() = viewer?.isAdmin == true
     val canHandOver: Boolean
         get() = (report as? FoundReport)?.storedAt?.let { it == viewer?.postLocation } == true
+    val canSubmitClaim: Boolean
+        get() = (report as? FoundReport)?.isClaimable == true && !isOwner && viewer?.canClaim == true &&
+            (myAttempt == null || (myAttempt.status == ClaimStatus.DITOLAK && myAttempt.attemptsLeft > 0))
+    val canAnswerLost: Boolean
+        get() = report is LostReport && report.isActive && viewer != null && !isOwner && !isAdmin
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

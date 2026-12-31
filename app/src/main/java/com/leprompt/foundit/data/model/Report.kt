@@ -25,6 +25,13 @@ abstract class Report(
             ?.substringBefore(". ")?.take(60)
             ?: category.label
 
+    val details: String?
+        get() {
+            val rest = description.removePrefix(title)
+            val titleIsWholeSentence = rest.isEmpty() || rest.startsWith(".") || rest.startsWith("\n")
+            return (if (titleIsWholeSentence) rest.removePrefix(".") else description).trim().ifEmpty { null }
+        }
+
     fun isOwnedBy(userId: Long?): Boolean = userId != null && this.userId == userId
 }
 
