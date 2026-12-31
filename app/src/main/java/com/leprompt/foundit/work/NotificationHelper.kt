@@ -20,6 +20,7 @@ import com.leprompt.foundit.R
 object NotificationHelper {
     const val CHANNEL_MATCH = "matches"
     const val CHANNEL_CLAIM = "claims"
+    const val CHANNEL_CHAT = "chats"
     const val CHANNEL_REMINDER = "reminders"
     const val DEEP_LINK_BASE = "foundit://app"
 
@@ -30,8 +31,10 @@ object NotificationHelper {
             listOf(
                 NotificationChannel(CHANNEL_MATCH, "Laporan cocok", NotificationManager.IMPORTANCE_HIGH)
                     .apply { description = "Kabar saat ada barang yang mungkin milikmu" },
-                NotificationChannel(CHANNEL_CLAIM, "Klaim masuk", NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = "Kabar saat ada yang mengklaim barang temuanmu" },
+                NotificationChannel(CHANNEL_CLAIM, "Klaim", NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = "Kabar klaim masuk dan hasil klaimmu" },
+                NotificationChannel(CHANNEL_CHAT, "Pesan", NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = "Kabar saat ada pesan baru di chat" },
                 NotificationChannel(CHANNEL_REMINDER, "Pengingat", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = "Pengingat serah terima dan menutup laporan" },
             )
@@ -57,12 +60,16 @@ object NotificationHelper {
         val id = notificationId.toInt()
         val channel = when (draft.type) {
             NotificationType.MATCH -> CHANNEL_MATCH
-            NotificationType.CLAIM -> CHANNEL_CLAIM
+            NotificationType.CLAIM, NotificationType.CLAIM_RESULT -> CHANNEL_CLAIM
+            NotificationType.CHAT -> CHANNEL_CHAT
             NotificationType.HANDOVER_REMINDER, NotificationType.CLOSE_REMINDER -> CHANNEL_REMINDER
         }
         val urgent = channel != CHANNEL_REMINDER
-        val path = if (draft.type == NotificationType.HANDOVER_REMINDER && draft.claimId != null) "handover/${draft.claimId}"
-        else "report/${draft.reportId}"
+        val path = when {
+            draft.type == NotificationType.HANDOVER_REMINDER && draft.claimId != null -> "handover/${draft.claimId}"
+            draft.type == NotificationType.CHAT && draft.claimId != null -> "chat/${draft.claimId}"
+            else -> "report/${draft.reportId}"
+        }
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_foundit)
             .setContentTitle(draft.title)

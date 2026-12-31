@@ -73,9 +73,13 @@ class HandoverViewModel(
 
     fun cancel() {
         val me = uiState.value.me ?: return
+        val claim = uiState.value.claim ?: return
         viewModelScope.launch {
             val cancelled = runCatching { claims.cancelHandover(claimId, me.id) }.getOrDefault(false)
-            if (cancelled) local.value = LocalState(cancelled = true)
+            if (cancelled) {
+                scheduler.scheduleClaimResults(claim.reportId)
+                local.value = LocalState(cancelled = true)
+            }
         }
     }
 }

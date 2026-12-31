@@ -33,6 +33,7 @@ import com.leprompt.foundit.data.model.Claim
 import com.leprompt.foundit.data.model.ClaimStatus
 import com.leprompt.foundit.domain.toRelativeTime
 import com.leprompt.foundit.ui.theme.FoundIt
+import com.leprompt.foundit.domain.ClaimProgress
 
 @Composable
 fun ClaimCard(
@@ -95,17 +96,17 @@ fun ClaimCard(
             }
         }
 
+        ClaimProgress.currentStep(claim.status, claim.handover?.isComplete == true)?.let { ClaimSteps(it) }
+        ClaimProgress.nextAction(claim, asFinder)?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium)
+        }
+
         when {
             claim.status == ClaimStatus.MENUNGGU && asFinder && onApprove != null && onReject != null ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TintedButton("Tidak", onClick = { askReason = true }, color = FoundIt.colors.danger, modifier = Modifier.weight(1f))
                     TintedButton("Benar", onClick = onApprove, color = FoundIt.colors.success, modifier = Modifier.weight(1f))
                 }
-            claim.status == ClaimStatus.MENUNGGU && !asFinder ->
-                Text(
-                    "Menunggu penemu mengecek jawabanmu.",
-                    style = MaterialTheme.typography.bodySmall, color = FoundIt.colors.secondaryLabel,
-                )
             claim.status == ClaimStatus.DISETUJUI ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     onChat?.let { TintedButton("Chat", onClick = it, icon = Icons.AutoMirrored.Rounded.Chat, modifier = Modifier.weight(1f)) }

@@ -214,4 +214,33 @@ class ClaimFlowTest {
         assertFalse(inbox.hasMatchNotice(owner, 2))
         assertFalse(inbox.hasMatchNotice(finder, 1))
     }
+
+    @Test
+    fun pesanBeruntunCukupSatuKabar() = runBlocking {
+        val notifications = LocalNotificationRepository(db.notificationDao())
+        val found = report(finder, ReportType.FOUND, Building.PARKIRAN)
+        val claim = submit(found, owner)
+        val draft = NotificationDraft(owner, NotificationType.CHAT, "Pesan baru", "x", found, claim)
+        val first = notifications.add(draft)
+        assertEquals(first, notifications.add(draft))
+
+        notifications.markReportRead(owner, found)
+        assertEquals("membuka laporan tidak berarti chat sudah dibaca", 1, notifications.observeUnreadCount(owner).first())
+        notifications.markChatRead(owner, claim)
+        assertEquals(0, notifications.observeUnreadCount(owner).first())
+        assertTrue(notifications.add(draft) != first)
+    }
+
+    @Test
+    fun hasilKlaimTercatatUntukSemuaPengklaim() = runBlocking {
+        val found = report(finder, ReportType.FOUND, Building.PARKIRAN)
+        val mine = submit(found, owner)
+        submit(found, other)
+        assertTrue(db.claimDao().getDecided(found).isEmpty())
+        assertTrue(claims.approve(mine, finder))
+        assertEquals(
+            mapOf(owner to ClaimStatus.DISETUJUI, other to ClaimStatus.DITOLAK),
+            db.claimDao().getDecided(found).associate { it.claimantId to it.status },
+        )
+    }
 }

@@ -46,9 +46,14 @@ object AppViewModelProvider {
                 container.userRepository, container.workScheduler,
             )
         }
-        initializer { MyActivityViewModel(container.reportRepository, container.claimRepository, container.userRepository) }
         initializer {
-            ChatViewModel(createSavedStateHandle(), container.chatRepository, container.claimRepository, container.userRepository)
+            MyActivityViewModel(container.reportRepository, container.claimRepository, container.userRepository, container.workScheduler)
+        }
+        initializer {
+            ChatViewModel(
+                createSavedStateHandle(), container.chatRepository, container.claimRepository, container.userRepository,
+                container.notificationRepository, container.workScheduler,
+            )
         }
         initializer {
             HandoverViewModel(createSavedStateHandle(), container.claimRepository, container.userRepository, container.workScheduler)

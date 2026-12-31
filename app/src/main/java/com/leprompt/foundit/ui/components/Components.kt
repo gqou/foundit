@@ -74,6 +74,11 @@ import com.leprompt.foundit.data.model.Category
 import com.leprompt.foundit.data.model.Report
 import com.leprompt.foundit.domain.toRelativeTime
 import com.leprompt.foundit.ui.theme.FoundIt
+import com.leprompt.foundit.data.model.FoundReport
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material.icons.rounded.LocalPolice
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 
 fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Float = 0.97f): Modifier = composed {
     val pressed by interaction.collectIsPressedAsState()
@@ -214,6 +219,7 @@ fun GroupedSection(
     modifier: Modifier = Modifier,
     header: String? = null,
     footer: String? = null,
+    error: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -232,11 +238,11 @@ fun GroupedSection(
                 .background(MaterialTheme.colorScheme.surface),
             content = content,
         )
-        footer?.let {
+        (error ?: footer)?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodySmall,
-                color = FoundIt.colors.secondaryLabel,
+                color = if (error != null) FoundIt.colors.danger else FoundIt.colors.secondaryLabel,
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
             )
         }
@@ -322,7 +328,8 @@ fun ReportThumbnail(report: Report, size: Dp, modifier: Modifier = Modifier) {
             model = photo,
             contentDescription = "Foto ${report.category.label}",
             contentScale = ContentScale.Crop,
-            modifier = modifier.size(size).clip(RoundedCornerShape(size / 3.5f)).background(FoundIt.colors.fill),
+            modifier = modifier.size(size).clip(RoundedCornerShape(size / 3.5f)).background(FoundIt.colors.fill)
+                .border(1.dp, FoundIt.colors.separator, RoundedCornerShape(size / 3.5f)),
         )
     } else {
         CategoryTile(report.category, size, modifier, accent = report.typeColor())
@@ -335,6 +342,32 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
         Text(text, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+    }
+}
+
+@Composable
+private fun MatchRow(count: Int, onClick: () -> Unit) {
+    HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = FoundIt.colors.separator)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Rounded.TravelExplore, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Text(
+            "$count temuan mirip", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Bilah tombol utama yang menempel di bawah layar dan naik bersama keyboard. */
+@Composable
+fun BottomActionBar(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.background(MaterialTheme.colorScheme.background).imePadding().navigationBarsPadding()) {
+        HorizontalDivider(color = FoundIt.colors.separator)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), content = content)
     }
 }
 
@@ -357,7 +390,16 @@ fun Avatar(initials: String, size: Dp = 40.dp, color: Color = MaterialTheme.colo
 }
 
 @Composable
-fun ReportCard(report: Report, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ReportCard(
+    report: Report,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isMine: Boolean = false,
+    matchCount: Int = 0,
+    onOpenMatches: () -> Unit = {},
+) {
+    val post = (report as? FoundReport)?.takeIf { it.isActive }?.storedAt
+    val postLabel = post?.let { if (isMine) "Dititipkan di ${it.label}" else "Ambil di ${it.label}" }
     val interaction = remember { MutableInteractionSource() }
     Card(
         onClick = onClick,
@@ -366,7 +408,7 @@ fun ReportCard(report: Report, onClick: () -> Unit, modifier: Modifier = Modifie
             .pressScale(interaction, 0.98f)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                contentDescription = "${report.title}, ${report.building.label}, ${report.statusLabel}"
+                contentDescription = listOfNotNull(report.title, report.building.label, report.statusLabel, postLabel).joinToString()
             },
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
@@ -390,12 +432,19 @@ fun ReportCard(report: Report, onClick: () -> Unit, modifier: Modifier = Modifie
                 }
                 Text(report.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    report.building.label,
+                    if (post != null) "Ditemukan di ${report.building.label}" else report.building.label,
                     style = MaterialTheme.typography.bodySmall,
                     color = FoundIt.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                postLabel?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.LocalPolice, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
             }
         }
+        if (matchCount > 0) MatchRow(matchCount, onOpenMatches)
     }
 }
 

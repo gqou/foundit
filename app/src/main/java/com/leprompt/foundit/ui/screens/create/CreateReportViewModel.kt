@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class RequiredField(val label: String) { NAME("nama barang"), CATEGORY("kategori"), LOCATION("lokasi") }
+
 data class CreateReportUiState(
     val type: ReportType = ReportType.LOST,
     val description: String = "",
@@ -39,17 +41,20 @@ data class CreateReportUiState(
     val isSaving: Boolean = false,
     val error: String? = null,
     val savedReportId: Long? = null,
+    val incompleteSubmits: Int = 0,
 ) {
     val resolvedQuestions: List<String>
         get() = questions.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
             .ifEmpty { listOfNotNull(category?.defaultQuestion) }
 
-    val missingFields: List<String>
+    val missingFields: List<RequiredField>
         get() = buildList {
-            if (description.isBlank()) add("nama barang")
-            if (category == null) add("kategori")
-            if (building == null) add("lokasi")
+            if (description.isBlank()) add(RequiredField.NAME)
+            if (category == null) add(RequiredField.CATEGORY)
+            if (building == null) add(RequiredField.LOCATION)
         }
+    fun needsAttention(field: RequiredField): Boolean = incompleteSubmits > 0 && field in missingFields
+
     val remainingPhotos: Int get() = ReportDraft.MAX_PHOTOS - photoUris.size
     val canSubmit: Boolean get() = missingFields.isEmpty() && !isSaving && !isImportingPhoto
 }
@@ -168,8 +173,9 @@ class CreateReportViewModel(
 
     fun submit() {
         val s = _uiState.value
-        if (!s.canSubmit) {
-            _uiState.update { it.copy(error = "Lengkapi ${s.missingFields.joinToString(", ")}.") }
+        if (s.isSaving || s.isImportingPhoto) return
+        if (s.missingFields.isNotEmpty()) {
+            _uiState.update { it.copy(incompleteSubmits = it.incompleteSubmits + 1) }
             return
         }
         _uiState.update { it.copy(isSaving = true, error = null) }

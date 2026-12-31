@@ -150,16 +150,22 @@ class ReportDetailViewModel(
 
     fun closeReport(reason: CloseReason) = launchWithUser { user ->
         if (uiState.value.report?.isOwnedBy(user.id) != true) return@launchWithUser
-        message.value = if (reports.closeReport(reportId, reason)) "Laporan ditutup."
+        val closed = reports.closeReport(reportId, reason)
+        if (closed) scheduler.scheduleClaimResults(reportId)
+        message.value = if (closed) "Laporan ditutup."
         else "Batalkan serah terima yang sedang berjalan dulu, baru tutup laporan."
     }
 
     fun approve(claimId: Long) = launchWithUser { user ->
-        message.value = if (claims.approve(claimId, user.id)) "Klaim disetujui. Chat terbuka dan klaim lain ditolak." else "Klaim tidak bisa disetujui."
+        val approved = claims.approve(claimId, user.id)
+        if (approved) scheduler.scheduleClaimResults(reportId)
+        message.value = if (approved) "Klaim disetujui. Chat terbuka dan klaim lain ditolak." else "Klaim tidak bisa disetujui."
     }
 
     fun reject(claimId: Long, reason: String) = launchWithUser { user ->
-        message.value = if (claims.reject(claimId, user.id, reason)) "Klaim ditolak. Pengklaim bisa melihat alasannya." else "Klaim tidak bisa ditolak."
+        val rejected = claims.reject(claimId, user.id, reason)
+        if (rejected) scheduler.scheduleClaimResults(reportId)
+        message.value = if (rejected) "Klaim ditolak. Pengklaim bisa melihat alasannya." else "Klaim tidak bisa ditolak."
     }
 
     fun messageShown() { message.value = null }

@@ -8,7 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -98,6 +96,11 @@ import com.leprompt.foundit.ui.components.TintedButton
 import com.leprompt.foundit.ui.screens.feed.CategoryChip
 import com.leprompt.foundit.ui.theme.FoundIt
 import java.util.Calendar
+import com.leprompt.foundit.ui.components.BottomActionBar
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.border
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -110,6 +113,11 @@ fun CreateReportScreen(
     var showBuildingSheet by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
+
+    val requesters = remember { RequiredField.entries.associateWith { BringIntoViewRequester() } }
+    LaunchedEffect(state.incompleteSubmits) {
+        if (state.incompleteSubmits > 0) state.missingFields.firstOrNull()?.let { requesters.getValue(it).bringIntoView() }
+    }
 
     LaunchedEffect(state.savedReportId) {
         state.savedReportId?.let { id ->
@@ -127,6 +135,7 @@ fun CreateReportScreen(
                 isModal = true,
             )
         },
+        bottomBar = { if (!state.isLoading && !state.isUnavailable) SubmitBar(state, onSubmit = viewModel::submit) },
     ) { inner ->
         if (state.isLoading) Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         else if (state.isUnavailable) EmptyState(
@@ -139,7 +148,6 @@ fun CreateReportScreen(
             Modifier
                 .fillMaxSize()
                 .padding(inner)
-                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
@@ -176,7 +184,9 @@ fun CreateReportScreen(
             )
 
             GroupedSection(
+                modifier = Modifier.bringIntoViewRequester(requesters.getValue(RequiredField.NAME)),
                 header = "Barang",
+                error = "Tulis nama barangnya dulu.".takeIf { state.needsAttention(RequiredField.NAME) },
                 footer = if (state.type == ReportType.FOUND) "Tulis ciri umum saja. Ciri khusus jangan ditulis di sini, karena itu yang ditanyakan ke pemilik."
                 else "Semakin jelas ciri-cirinya, semakin mudah dicocokkan.",
             ) {
@@ -190,7 +200,7 @@ fun CreateReportScreen(
                 )
             }
 
-            Column {
+            Column(Modifier.bringIntoViewRequester(requesters.getValue(RequiredField.CATEGORY))) {
                 SectionLabel("Kategori")
                 FlowRow(
                     Modifier.padding(horizontal = 16.dp),
@@ -201,9 +211,18 @@ fun CreateReportScreen(
                         CategoryChip(c, selected = state.category == c, onClick = { viewModel.onCategoryChange(c) })
                     }
                 }
+                if (state.needsAttention(RequiredField.CATEGORY)) Text(
+                    "Pilih satu kategori.",
+                    style = MaterialTheme.typography.bodySmall, color = FoundIt.colors.danger,
+                    modifier = Modifier.padding(start = 20.dp, top = 8.dp),
+                )
             }
 
-            GroupedSection(header = "Lokasi & waktu") {
+            GroupedSection(
+                modifier = Modifier.bringIntoViewRequester(requesters.getValue(RequiredField.LOCATION)),
+                header = "Lokasi & waktu",
+                error = "Pilih lokasinya dulu.".takeIf { state.needsAttention(RequiredField.LOCATION) },
+            ) {
                 GroupedRow(
                     title = if (state.storedAt != null) "Ditemukan di" else "Lokasi",
                     icon = Icons.Rounded.LocationOn,
@@ -236,30 +255,6 @@ fun CreateReportScreen(
             ) {
                 QuestionsSection(state, viewModel)
             }
-
-            Column(Modifier.padding(horizontal = 16.dp).animateContentSize()) {
-                state.error?.let {
-                    Text(
-                        it, color = FoundIt.colors.danger, style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
-                    )
-                }
-                PrimaryButton(
-                    text = if (state.isEditing) "Simpan perubahan" else "Kirim laporan",
-                    onClick = viewModel::submit,
-                    enabled = state.canSubmit,
-                    loading = state.isSaving,
-                )
-                if (state.missingFields.isNotEmpty()) {
-                    Text(
-                        "Belum diisi: ${state.missingFields.joinToString(", ")}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FoundIt.colors.secondaryLabel,
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                }
-            }
         }
     }
 
@@ -278,6 +273,26 @@ fun CreateReportScreen(
     if (showTimePicker) {
         OccurredTimeDialog(state.occurredAt, onPick = viewModel::onOccurredAtChange, onDismiss = { showTimePicker = false })
     }
+}
+
+@Composable
+private fun SubmitBar(state: CreateReportUiState, onSubmit: () -> Unit) = BottomActionBar {
+    val missing = state.missingFields.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.label }
+    (state.error ?: missing?.let { "Belum diisi: $it" })?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (state.error != null || state.incompleteSubmits > 0) FoundIt.colors.danger else FoundIt.colors.secondaryLabel,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        )
+    }
+    PrimaryButton(
+        text = if (state.isEditing) "Simpan perubahan" else "Kirim laporan",
+        onClick = onSubmit,
+        enabled = !state.isImportingPhoto,
+        loading = state.isSaving,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -456,7 +471,8 @@ private fun PhotoSection(
 
 @Composable
 private fun PhotoThumbnail(uri: String, number: Int, onRemove: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(FoundIt.colors.fill)) {
+    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(FoundIt.colors.fill)
+        .border(1.dp, FoundIt.colors.separator, RoundedCornerShape(18.dp))) {
         AsyncImage(
             model = uri,
             contentDescription = "Foto barang $number",

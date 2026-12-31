@@ -19,14 +19,12 @@ import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.leprompt.foundit.ui.components.Avatar
@@ -44,6 +41,7 @@ import com.leprompt.foundit.ui.components.GroupedSection
 import com.leprompt.foundit.ui.components.Pill
 import com.leprompt.foundit.ui.components.RowDivider
 import com.leprompt.foundit.ui.theme.FoundIt
+import com.leprompt.foundit.ui.components.NavBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,22 +51,11 @@ fun ProfileScreen(
     onOpenModeration: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            LargeTopAppBar(
-                title = { Text("Profil") },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
-        },
+        topBar = { NavBar("Profil", onBack = null) },
     ) { inner ->
         Column(
             Modifier
@@ -93,7 +80,7 @@ fun ProfileScreen(
 
             GroupedSection(
                 header = "Pengaturan",
-                footer = "Munculkan pop-up saat ada barang yang cocok, klaim masuk, atau pengingat. Kalau dimatikan, kabarnya tetap tersimpan di halaman Notifikasi.",
+                footer = "Munculkan pop-up saat ada barang yang cocok, kabar klaim, pesan baru, atau pengingat. Kalau dimatikan, kabarnya tetap tersimpan di halaman Notifikasi.",
             ) {
                 GroupedRow(
                     title = "Pop-up notifikasi",
@@ -143,7 +130,7 @@ fun ProfileScreen(
                 }
             }
 
-            GroupedSection(footer = "foundIt 1.0 · Data pribadi dikelola sesuai UU PDP.") {
+            GroupedSection {
                 GroupedRow(
                     title = "Privasi & keamanan",
                     icon = Icons.Rounded.Shield,

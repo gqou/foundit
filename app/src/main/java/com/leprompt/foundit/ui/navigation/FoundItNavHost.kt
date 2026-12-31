@@ -82,6 +82,12 @@ import com.leprompt.foundit.ui.screens.moderation.ModerationScreen
 import com.leprompt.foundit.ui.screens.profile.ProfileScreen
 import com.leprompt.foundit.ui.theme.FoundIt
 import com.leprompt.foundit.work.NotificationHelper
+import androidx.navigation.NavDeepLinkRequest
+import androidx.core.util.Consumer
+import androidx.compose.runtime.DisposableEffect
+import androidx.activity.compose.LocalActivity
+import androidx.activity.ComponentActivity
+import android.content.Intent
 
 private data class Tab(val screen: Screen, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
@@ -131,7 +137,10 @@ fun FoundItApp(authViewModel: AuthViewModel) {
         }
     }
 
-    if (session == SessionState.LOGGED_IN) NotificationPermissionRequest()
+    if (session == SessionState.LOGGED_IN) {
+        NotificationPermissionRequest()
+        OpenIncomingLinks(navController)
+    }
 
     val backStack by navController.currentBackStackEntryAsState()
     val showTabs = backStack?.isTab() == true
@@ -148,6 +157,20 @@ fun FoundItApp(authViewModel: AuthViewModel) {
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+    }
+}
+
+/** Notifikasi yang diketuk saat aplikasi masih terbuka datang lewat onNewIntent, bukan lewat NavHost. */
+@Composable
+private fun OpenIncomingLinks(navController: NavHostController) {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    DisposableEffect(activity, navController) {
+        val listener = Consumer<Intent> { intent ->
+            val request = intent.data?.let { NavDeepLinkRequest.Builder.fromUri(it).build() }
+            if (request != null && navController.graph.hasDeepLink(request)) navController.navigate(request)
+        }
+        activity.addOnNewIntentListener(listener)
+        onDispose { activity.removeOnNewIntentListener(listener) }
     }
 }
 
@@ -260,6 +283,7 @@ private fun FoundItNavHost(
         composable(
             Screen.Chat.route,
             arguments = listOf(navArgument(Screen.Chat.ARG_ID) { type = NavType.LongType }),
+            deepLinks = listOf(navDeepLink { uriPattern = "${NotificationHelper.DEEP_LINK_BASE}/chat/{${Screen.Chat.ARG_ID}}" }),
         ) {
             ChatScreen(viewModel = viewModel(factory = factory), onBack = back, onHandover = openHandover)
         }
@@ -271,7 +295,7 @@ private fun FoundItNavHost(
             HandoverScreen(viewModel = viewModel(factory = factory), onBack = back)
         }
         composable(Screen.Notifications.route) {
-            NotificationsScreen(viewModel = viewModel(factory = factory), onBack = back, onOpenReport = openReport, onHandover = openHandover)
+            NotificationsScreen(viewModel = viewModel(factory = factory), onBack = back, onOpenReport = openReport, onHandover = openHandover, onChat = openChat)
         }
         composable(Screen.Moderation.route) {
             ModerationScreen(viewModel = viewModel(factory = factory), onBack = back, onOpenReport = openReport)

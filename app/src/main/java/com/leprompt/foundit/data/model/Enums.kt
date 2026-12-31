@@ -28,7 +28,7 @@ enum class ClaimStatus(val label: String) {
 
 enum class UserRole { USER, PETUGAS, ADMIN }
 
-enum class NotificationType { MATCH, CLAIM, HANDOVER_REMINDER, CLOSE_REMINDER }
+enum class NotificationType { MATCH, CLAIM, CLAIM_RESULT, CHAT, HANDOVER_REMINDER, CLOSE_REMINDER }
 
 enum class CloseReason(val label: String, val claimMessage: String) {
     OTHER("Alasan lain", "Laporan ditutup oleh penemu."),

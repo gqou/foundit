@@ -203,6 +203,9 @@ interface ClaimDao {
     @Query("SELECT * FROM claims WHERE reportId = :reportId AND status = 'MENUNGGU'")
     suspend fun getPending(reportId: Long): List<ClaimEntity>
 
+    @Query("SELECT * FROM claims WHERE reportId = :reportId AND status != 'MENUNGGU'")
+    suspend fun getDecided(reportId: Long): List<ClaimEntity>
+
     @Query("SELECT * FROM claims WHERE id = :id")
     suspend fun getById(id: Long): ClaimEntity?
 
@@ -283,8 +286,17 @@ interface NotificationDao {
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id")
     suspend fun markRead(id: Long)
 
-    @Query("UPDATE notifications SET isRead = 1 WHERE userId = :userId AND reportId = :reportId AND isRead = 0")
+    @Query("UPDATE notifications SET isRead = 1 WHERE userId = :userId AND reportId = :reportId AND isRead = 0 AND type != 'CHAT'")
     suspend fun markReportRead(userId: Long, reportId: Long)
+
+    @Query("SELECT id FROM notifications WHERE userId = :userId AND claimId = :claimId AND type = 'CHAT' AND isRead = 0 LIMIT 1")
+    suspend fun findUnreadChat(userId: Long, claimId: Long): Long?
+
+    @Query("UPDATE notifications SET createdAt = :createdAt WHERE id = :id")
+    suspend fun updateTime(id: Long, createdAt: Long)
+
+    @Query("UPDATE notifications SET isRead = 1 WHERE userId = :userId AND claimId = :claimId AND type = 'CHAT' AND isRead = 0")
+    suspend fun markChatRead(userId: Long, claimId: Long)
 
     @Query("UPDATE notifications SET isRead = 1 WHERE userId = :userId AND isRead = 0")
     suspend fun markAllRead(userId: Long)

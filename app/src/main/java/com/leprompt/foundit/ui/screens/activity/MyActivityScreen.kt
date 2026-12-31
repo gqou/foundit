@@ -11,16 +11,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.leprompt.foundit.ui.components.ClaimCard
@@ -28,8 +24,8 @@ import com.leprompt.foundit.ui.components.EmptyState
 import com.leprompt.foundit.ui.components.ReportCard
 import com.leprompt.foundit.ui.components.SegmentedControl
 import com.leprompt.foundit.ui.theme.FoundIt
+import com.leprompt.foundit.ui.components.NavBar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyActivityScreen(
     viewModel: MyActivityViewModel,
@@ -39,21 +35,10 @@ fun MyActivityScreen(
     onHandover: (Long) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            LargeTopAppBar(
-                title = { Text("Aktivitas") },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
-        },
+        topBar = { NavBar("Aktivitas", onBack = null) },
     ) { inner ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -78,7 +63,12 @@ fun MyActivityScreen(
                         EmptyState(Icons.Rounded.Inventory2, "Belum ada laporan", "Laporan yang kamu buat akan muncul di sini.")
                     }
                     items(state.reports, key = { "r${it.id}" }) { r ->
-                        ReportCard(r, onClick = { onOpenReport(r.id) }, modifier = Modifier.padding(horizontal = 16.dp).animateItem())
+                        val matches = state.matches[r.id].orEmpty()
+                        ReportCard(
+                            r, onClick = { onOpenReport(r.id) }, modifier = Modifier.padding(horizontal = 16.dp).animateItem(),
+                            isMine = true, matchCount = matches.size,
+                            onOpenMatches = { onOpenReport(matches.singleOrNull() ?: r.id) },
+                        )
                     }
                 }
                 ActivityTab.INCOMING -> {

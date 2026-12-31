@@ -28,6 +28,7 @@ interface NotificationRepository {
     suspend fun hasMatchNotice(userId: Long, reportId: Long): Boolean
     suspend fun markRead(id: Long)
     suspend fun markReportRead(userId: Long, reportId: Long)
+    suspend fun markChatRead(userId: Long, claimId: Long)
     suspend fun markAllRead(userId: Long)
 }
 
@@ -42,10 +43,18 @@ class LocalNotificationRepository(
     override fun observeUnreadCount(userId: Long): Flow<Int> = dao.observeUnreadCount(userId).flowOn(io)
 
     override suspend fun add(draft: NotificationDraft): Long = withContext(io) {
+        val now = System.currentTimeMillis()
+        // Pesan beruntun cukup satu kabar per chat sampai dibaca.
+        if (draft.type == NotificationType.CHAT && draft.claimId != null) {
+            dao.findUnreadChat(draft.userId, draft.claimId)?.let { id ->
+                dao.updateTime(id, now)
+                return@withContext id
+            }
+        }
         dao.insert(
             NotificationEntity(
                 userId = draft.userId, type = draft.type, title = draft.title, body = draft.body,
-                reportId = draft.reportId, claimId = draft.claimId, createdAt = System.currentTimeMillis(),
+                reportId = draft.reportId, claimId = draft.claimId, createdAt = now,
             )
         )
     }
@@ -60,6 +69,9 @@ class LocalNotificationRepository(
 
     override suspend fun markReportRead(userId: Long, reportId: Long) =
         withContext(io) { dao.markReportRead(userId, reportId) }
+
+    override suspend fun markChatRead(userId: Long, claimId: Long) =
+        withContext(io) { dao.markChatRead(userId, claimId) }
 
     override suspend fun markAllRead(userId: Long) = withContext(io) { dao.markAllRead(userId) }
 }

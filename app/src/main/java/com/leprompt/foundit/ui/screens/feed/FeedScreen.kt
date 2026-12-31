@@ -194,6 +194,7 @@ fun FeedScreen(
                     report = report,
                     onClick = { onOpenReport(report.id) },
                     modifier = Modifier.animateItem(),
+                    isMine = report.isOwnedBy(state.user?.id),
                 )
             }
         }

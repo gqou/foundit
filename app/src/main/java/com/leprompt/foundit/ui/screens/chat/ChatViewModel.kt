@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import com.leprompt.foundit.work.WorkScheduler
+import com.leprompt.foundit.data.repository.NotificationRepository
 
 data class ChatUiState(
     val isLoading: Boolean = true,
@@ -42,9 +45,15 @@ class ChatViewModel(
     private val chat: ChatRepository,
     claims: ClaimRepository,
     private val users: UserRepository,
+    private val notifications: NotificationRepository,
+    private val scheduler: WorkScheduler,
 ) : ViewModel() {
 
     val claimId: Long = requireNotNull(savedStateHandle.get<Long>(Screen.Chat.ARG_ID))
+
+    init {
+        viewModelScope.launch { users.currentUser.first()?.let { notifications.markChatRead(it.id, claimId) } }
+    }
 
     private val _draft = MutableStateFlow("")
     val draft: StateFlow<String> = _draft.asStateFlow()
@@ -64,7 +73,8 @@ class ChatViewModel(
         if (text.isEmpty()) return
         _draft.value = ""
         viewModelScope.launch {
-            if (!chat.send(claimId, me.id, text)) _draft.value = text
+            if (chat.send(claimId, me.id, text)) scheduler.scheduleChatNotice(claimId, me.id)
+            else _draft.value = text
         }
     }
 

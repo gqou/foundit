@@ -44,6 +44,8 @@ import com.leprompt.foundit.domain.toRelativeTime
 import com.leprompt.foundit.ui.components.EmptyState
 import com.leprompt.foundit.ui.components.NavBar
 import com.leprompt.foundit.ui.theme.FoundIt
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.rounded.VerifiedUser
 
 @Composable
 fun NotificationsScreen(
@@ -51,6 +53,7 @@ fun NotificationsScreen(
     onBack: () -> Unit,
     onOpenReport: (Long) -> Unit,
     onHandover: (Long) -> Unit,
+    onChat: (Long) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Scaffold(
@@ -64,7 +67,7 @@ fun NotificationsScreen(
         if (!state.isLoading && state.items.isEmpty()) {
             EmptyState(
                 Icons.Rounded.Notifications, "Belum ada notifikasi",
-                "Kabar barang yang cocok dan klaim masuk akan tersimpan di sini.", Modifier.padding(inner),
+                "Kabar barang yang cocok, klaim, dan pesan baru akan tersimpan di sini.", Modifier.padding(inner),
             )
             return@Scaffold
         }
@@ -76,8 +79,11 @@ fun NotificationsScreen(
             items(state.items, key = { it.id }) { item ->
                 NotificationCard(item, modifier = Modifier.animateItem(), onClick = {
                     viewModel.markRead(item.id)
-                    if (item.type == NotificationType.HANDOVER_REMINDER && item.claimId != null) onHandover(item.claimId)
-                    else onOpenReport(item.reportId)
+                    when {
+                        item.type == NotificationType.HANDOVER_REMINDER && item.claimId != null -> onHandover(item.claimId)
+                        item.type == NotificationType.CHAT && item.claimId != null -> onChat(item.claimId)
+                        else -> onOpenReport(item.reportId)
+                    }
                 })
             }
         }
@@ -113,6 +119,8 @@ private val NotificationType.icon: ImageVector
     get() = when (this) {
         NotificationType.MATCH -> Icons.Rounded.TravelExplore
         NotificationType.CLAIM -> Icons.Rounded.Inbox
+        NotificationType.CLAIM_RESULT -> Icons.Rounded.VerifiedUser
+        NotificationType.CHAT -> Icons.AutoMirrored.Rounded.Chat
         NotificationType.HANDOVER_REMINDER -> Icons.Rounded.Schedule
         NotificationType.CLOSE_REMINDER -> Icons.Rounded.CheckCircle
     }

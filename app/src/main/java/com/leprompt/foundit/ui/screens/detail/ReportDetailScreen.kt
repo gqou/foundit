@@ -1,7 +1,6 @@
 package com.leprompt.foundit.ui.screens.detail
 
 import com.leprompt.foundit.data.model.CloseReason
-import androidx.compose.material.icons.rounded.LocalPolice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,7 +40,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -97,6 +94,11 @@ import com.leprompt.foundit.ui.components.TintedButton
 import com.leprompt.foundit.ui.components.icon
 import com.leprompt.foundit.ui.components.typeColor
 import com.leprompt.foundit.ui.theme.FoundIt
+import com.leprompt.foundit.data.model.LostReport
+import com.leprompt.foundit.ui.components.BottomActionBar
+import com.leprompt.foundit.ui.components.ClaimSteps
+import com.leprompt.foundit.domain.ClaimProgress
+import androidx.compose.foundation.border
 
 private val FLAG_REASONS = listOf("Spam atau iklan", "Informasi palsu", "Mengandung data pribadi", "Konten tidak pantas")
 private const val LIMIT_FLAG_REASON = "Klaim saya ditolak ${ClaimRules.MAX_ATTEMPTS} kali"
@@ -185,6 +187,9 @@ fun ReportDetailScreen(
 
                 state.pickup?.let { PickupSection(it) }
 
+                // Pemilik barang hilang paling butuh melihat temuan yang cocok, jadi ditaruh sebelum rincian.
+                if (report is LostReport) MatchesSection(state.matches, onOpenReport)
+
                 InfoSection(report, isOwner = state.isOwner)
 
                 if (state.isOwner && report is FoundReport && storedAt == null) {
@@ -194,14 +199,7 @@ fun ReportDetailScreen(
                     )
                 }
 
-                if (state.matches.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionHeader("Mungkin cocok")
-                        state.matches.forEach { m ->
-                            ReportCard(m, onClick = { onOpenReport(m.id) }, modifier = Modifier.padding(horizontal = 16.dp))
-                        }
-                    }
-                }
+                if (report !is LostReport) MatchesSection(state.matches, onOpenReport)
             }
         }
     }
@@ -260,23 +258,29 @@ private fun OptionsMenu(
 }
 
 @Composable
+private fun MatchesSection(matches: List<Report>, onOpenReport: (Long) -> Unit) {
+    if (matches.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionHeader("Mungkin cocok")
+        matches.forEach { m ->
+            ReportCard(m, onClick = { onOpenReport(m.id) }, modifier = Modifier.padding(horizontal = 16.dp))
+        }
+    }
+}
+
+@Composable
 private fun InfoSection(report: Report, isOwner: Boolean) {
     val storedAt = (report as? FoundReport)?.storedAt
     GroupedSection(header = "Detail") {
         GroupedRow("Kategori", icon = report.category.icon, value = report.category.label)
-        if (storedAt != null) {
+        // Barang titipan selalu dilaporkan oleh posnya, dan nama pos sudah tampil di atas.
+        if (storedAt == null) {
             RowDivider(60.dp)
-            GroupedRow("Dititipkan di", icon = Icons.Rounded.LocalPolice, value = storedAt.label)
+            GroupedRow(
+                "Dilaporkan oleh", icon = Icons.Rounded.Person,
+                value = if (isOwner) "Kamu" else report.ownerName.substringBefore(" "),
+            )
         }
-        RowDivider(60.dp)
-        GroupedRow(
-            "Dilaporkan oleh", icon = Icons.Rounded.Person,
-            value = when {
-                isOwner -> "Kamu"
-                storedAt != null -> report.ownerName
-                else -> report.ownerName.substringBefore(" ")
-            },
-        )
         RowDivider(60.dp)
         GroupedRow("Diunggah", icon = Icons.Rounded.Upload, value = report.createdAt.toRelativeTime())
     }
@@ -389,6 +393,7 @@ private fun PhotoPager(photoUris: List<String>, category: Category) {
                     .aspectRatio(16f / 10f)
                     .clip(RoundedCornerShape(22.dp))
                     .background(FoundIt.colors.fill)
+                    .border(1.dp, FoundIt.colors.separator, RoundedCornerShape(22.dp))
                     .clickable(onClickLabel = "Perbesar foto", role = Role.Image) { openedPage = page },
             )
         }
@@ -457,18 +462,24 @@ private fun ClaimAction(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Verifikasi kepemilikan", style = MaterialTheme.typography.titleMedium)
+            Text(if (attempt?.status?.isActive == true) "Klaim kamu" else "Verifikasi kepemilikan", style = MaterialTheme.typography.titleMedium)
         }
+        val returned = report.status == FoundStatus.DIKEMBALIKAN
+        attempt?.let { ClaimProgress.currentStep(it.status, isComplete = returned) }?.let { ClaimSteps(it) }
         when {
             attempt?.status == ClaimStatus.DISETUJUI -> {
-                Text("Klaimmu disetujui. Sepakati waktu serah terima lewat chat, sebaiknya di pos satpam.", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (returned) "Barang ini sudah kembali kepadamu."
+                    else "Klaimmu disetujui. Sepakati waktu serah terima lewat chat, sebaiknya di pos satpam.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TintedButton("Buka chat", onClick = { onChat(attempt.claimId) }, modifier = Modifier.weight(1f))
-                    TintedButton("Serah terima", onClick = { onHandover(attempt.claimId) }, color = FoundIt.colors.success, modifier = Modifier.weight(1f))
+                    TintedButton(if (returned) "Lihat bukti" else "Serah terima", onClick = { onHandover(attempt.claimId) }, color = FoundIt.colors.success, modifier = Modifier.weight(1f))
                 }
             }
             attempt?.status == ClaimStatus.MENUNGGU ->
-                Text("Jawabanmu terkirim. Menunggu penemu mengeceknya.", style = MaterialTheme.typography.bodyMedium, color = FoundIt.colors.warning)
+                Text("Penemu sedang mengecek jawabanmu. Kamu dikabari setelah ada hasilnya.", style = MaterialTheme.typography.bodyMedium)
             report.status == FoundStatus.DIKEMBALIKAN ->
                 Text("Barang ini sudah kembali ke pemiliknya.", style = MaterialTheme.typography.bodyMedium, color = FoundIt.colors.success)
             report.status == FoundStatus.DALAM_KLAIM ->
@@ -522,12 +533,4 @@ private fun FoundThisInfo() {
 }
 
 @Composable
-private fun BottomAction(text: String, onClick: () -> Unit) {
-    Column(Modifier.background(MaterialTheme.colorScheme.background)) {
-        HorizontalDivider(color = FoundIt.colors.separator)
-        PrimaryButton(
-            text, onClick = onClick,
-            modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-        )
-    }
-}
+private fun BottomAction(text: String, onClick: () -> Unit) = BottomActionBar { PrimaryButton(text, onClick = onClick) }

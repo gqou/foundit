@@ -19,6 +19,7 @@ import com.leprompt.foundit.data.model.ClaimStatus
 import com.leprompt.foundit.domain.ReportMatcher
 import java.io.File
 import java.util.concurrent.TimeUnit
+import com.leprompt.foundit.domain.ClaimNotices
 
 private val Context.container get() = (applicationContext as FoundItApplication).container
 
@@ -63,6 +64,51 @@ class ClaimNoticeWorker(context: Context, params: WorkerParameters) : CoroutineW
 
     companion object {
         const val KEY_CLAIM_ID = "claim_id"
+    }
+}
+
+class ClaimResultWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val reportId = inputData.getLong(KEY_REPORT_ID, -1L).takeIf { it > 0 } ?: return Result.failure()
+        val container = applicationContext.container
+        val report = container.reportRepository.getReport(reportId) ?: return Result.success()
+        container.database.claimDao().getDecided(reportId)
+            .filterNot { container.notificationRepository.hasClaimNoticeSince(it.id, NotificationType.CLAIM_RESULT, it.updatedAt) }
+            .forEach { claim ->
+                val notice = ClaimNotices.result(claim.status, report.title, claim.rejectReason) ?: return@forEach
+                container.notifier.send(
+                    NotificationDraft(claim.claimantId, NotificationType.CLAIM_RESULT, notice.title, notice.body, reportId, claim.id)
+                )
+            }
+        return Result.success()
+    }
+
+    companion object {
+        const val KEY_REPORT_ID = "report_id"
+    }
+}
+
+class ChatNoticeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val claimId = inputData.getLong(KEY_CLAIM_ID, -1L).takeIf { it > 0 } ?: return Result.failure()
+        val senderId = inputData.getLong(KEY_SENDER_ID, -1L)
+        val container = applicationContext.container
+        val claim = container.database.claimDao().getRow(claimId) ?: return Result.success()
+        val report = container.reportRepository.getReport(claim.reportId) ?: return Result.success()
+        val fromFinder = senderId == claim.finderId
+        val notice = ClaimNotices.chat(if (fromFinder) "penemu" else claim.claimantName.substringBefore(" "), report.title)
+        container.notifier.send(
+            NotificationDraft(
+                if (fromFinder) claim.claimantId else claim.finderId,
+                NotificationType.CHAT, notice.title, notice.body, claim.reportId, claimId,
+            )
+        )
+        return Result.success()
+    }
+
+    companion object {
+        const val KEY_CLAIM_ID = "claim_id"
+        const val KEY_SENDER_ID = "sender_id"
     }
 }
 
@@ -139,6 +185,14 @@ class WorkScheduler(private val context: Context) {
 
     fun scheduleClaimNotice(claimId: Long) =
         enqueueOnce<ClaimNoticeWorker>(workDataOf(ClaimNoticeWorker.KEY_CLAIM_ID to claimId))
+
+    fun scheduleClaimResults(reportId: Long) =
+        enqueueOnce<ClaimResultWorker>(workDataOf(ClaimResultWorker.KEY_REPORT_ID to reportId))
+
+    fun scheduleChatNotice(claimId: Long, senderId: Long) =
+        enqueueOnce<ChatNoticeWorker>(
+            workDataOf(ChatNoticeWorker.KEY_CLAIM_ID to claimId, ChatNoticeWorker.KEY_SENDER_ID to senderId)
+        )
 
     fun scheduleCloseReminder(foundReportId: Long, ownerId: Long? = null) =
         enqueueOnce<CloseReminderWorker>(
